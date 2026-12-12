@@ -66,12 +66,12 @@ private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/re
  *
  * 布局按「看到状态 → 做高频操作 → 改配置」三层排：
  * 1. 状态卡（常驻）：运行状态、版本、进程、形态与端口；
- * 2. 快捷操作（常驻）：管理面板、运行日志、启动/停止切换；
+ * 2. 快捷操作（常驻，无折叠）：启动/停止网关、管理中心；运行日志在 ③ 末尾；
  * 3. 三组可折叠配置：① 安装更新（未装时自动展开）、② 接入参数、③ 运行维护。
  */
 /*
  * 文案约定（改名时对照这里，避免各处各叫）：
- * - 管理中心 = magpie 自带的 Web 面板；局域网中心 = 同一面板的局域网地址
+ * - 管理中心 = magpie 自带的 Web 面板（局域网地址也已并入，不再单列入口）
  * - 运行日志 = 单独那一页（run/magpie.log）；更新日志 = 网关更新脚本的输出
  * - 统一用「网关」指 magpie 进程与程序本身，不再用「服务」「本体」
  * - 动作项不带「打开 / 查看」前缀：管理中心、运行日志、备份数据、恢复数据
@@ -101,7 +101,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showAccess by remember { mutableStateOf(false) }
     var showKey by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
-    var showQuick by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
@@ -269,50 +268,27 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
         }
 
-        // ── 快捷操作：点标题展开/折叠
-        item(key = "shortcuts-head") {
+        // ── 快捷操作：常驻展开，启停放第一项；运行日志已移到 ③，局域网中心去掉
+        item(key = "shortcuts") {
+            val current = status
             EtaPreferenceGroup {
+                val running = current?.running == true
                 EtaArrowPreference(
-                    title = "快捷操作",
-                    summary = if (showQuick) "已展开 · 点一下收起" else "已收起 · 管理中心 / 日志 / 启停",
-                    onClick = { showQuick = !showQuick },
-                )
-            }
-        }
-        if (showQuick) {
-            item(key = "shortcuts") {
-                val current = status
-                EtaPreferenceGroup {
-                    EtaArrowPreference(
-                        title = "管理中心",
-                        summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
-                    ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
-                    if (current?.lanOpen == true) {
-                        EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = "局域网中心",
-                            summary = current?.lanWebUrl.orEmpty().ifBlank { "—" },
-                        ) { openInAppBrowser(context, current?.lanWebUrl.orEmpty()) }
-                    }
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "运行日志",
-                        summary = "单独一页看，可刷新 / 复制 / 清空",
-                    ) { onOpenLog() }
-                    EtaPreferenceDivider()
-                    val running = current?.running == true
-                    EtaArrowPreference(
-                        title = if (running) "停止网关" else "启动网关",
-                        summary = if (running) {
-                            "停掉 App 模式实例；守护会记住这次手动停止，不再自动拉起"
-                        } else {
-                            "拉起 App 模式实例（3445 / 3440）"
-                        },
-                    ) {
-                        if (running) perform(MagpieController.Action.Stop, "停止")
-                        else perform(MagpieController.Action.Start, "启动")
-                    }
+                    title = if (running) "停止网关" else "启动网关",
+                    summary = if (running) {
+                        "停掉 App 模式实例；守护会记住这次手动停止，不再自动拉起"
+                    } else {
+                        "拉起 App 模式实例（3445 \/ 3440）"
+                    },
+                ) {
+                    if (running) perform(MagpieController.Action.Stop, "停止")
+                    else perform(MagpieController.Action.Start, "启动")
                 }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "管理中心",
+                    summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
+                ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
             }
         }
 
@@ -515,6 +491,11 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
                         ) { uninstall() }
                     }
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "运行日志",
+                        summary = "单独一页看，可刷新、复制、清空",
+                    ) { onOpenLog() }
                 }
             }
         }
@@ -650,7 +631,6 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showAccess by remember { mutableStateOf(false) }
     var showKey by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
-    var showQuick by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -792,30 +772,16 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 )
             }
         }
-        CouiPreferenceGroup(
-            title = "快捷操作",
-            collapsible = true,
-            collapsed = !showQuick,
-            onToggleCollapse = { showQuick = !showQuick },
-        ) {
+        CouiPreferenceGroup(title = "快捷操作") {
+            item {
+                val running = status?.running == true
+                CouiPreference(title = if (running) "停止网关" else "启动网关",
+                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445 \/ 3440）",
+                    onClick = { if (running) perform(MagpieController.Action.Stop, "停止") else perform(MagpieController.Action.Start, "启动") })
+            }
             item {
                 CouiPreference(title = "管理中心", summary = "App 内浏览器：插件市场、登录、路由",
-                    onClick = { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) })
-            }
-            if (current?.lanOpen == true) {
-                item {
-                    CouiPreference(title = "局域网中心", summary = current?.lanWebUrl.orEmpty().ifBlank { "—" },
-                        onClick = { openInAppBrowser(context, current?.lanWebUrl.orEmpty()) })
-                }
-            }
-            item {
-                CouiPreference(title = "运行日志", summary = "独立一页，可刷新 / 复制 / 清空", onClick = onOpenLog)
-            }
-            item {
-                val running = current?.running == true
-                CouiPreference(title = if (running) "停止网关" else "启动网关",
-                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445 / 3440）",
-                    onClick = { if (running) perform(MagpieController.Action.Stop, "停止") else perform(MagpieController.Action.Start, "启动") })
+                    onClick = { openInAppBrowser(context, status?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) })
             }
         }
         CouiPreferenceGroup(title = "① 安装更新", collapsible = true, collapsed = !showInstall,
@@ -934,6 +900,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 item { CouiSectionTitle(text = "更多") }
                 item { CouiPreference(title = "卸载 App 模式", summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响", onClick = { uninstall() }) }
             }
+            item { CouiPreference(title = "运行日志", summary = "单独一页看，可刷新、复制、清空", onClick = onOpenLog) }
         }
         CouiPageBottomSpacer()
     }
