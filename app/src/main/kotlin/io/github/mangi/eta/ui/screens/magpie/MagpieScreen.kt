@@ -223,7 +223,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             val current = status
             EtaPreferenceGroup {
                 EtaArrowPreference(
-                    startAction = { StatusDot(statusDotColor(current, busy)) },
+                    endActions = { StatusDot(statusDotColor(current, busy), Modifier.padding(start = 8.dp)) },
                     title = when {
                         current == null -> "正在读取…"
                         !current.installed -> "未安装"
@@ -355,7 +355,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 }
                 EtaPreferenceDivider()
                 EtaArrowPreference(
-                    startAction = { StatusDot(updateDotColor(updateInfo)) },
+                    endActions = { StatusDot(updateDotColor(updateInfo), Modifier.padding(start = 8.dp)) },
                     title = "检测本体更新",
                     summary = when {
                         updateBusy == "检查更新" -> "正在查上游最新版本…"
@@ -582,9 +582,9 @@ private fun openUrl(context: Context, url: String) {
 
 /** 状态圆点：绿=运行中，黄=手动停止/忙，橙=未运行，红=异常，灰=未装/未知。 */
 @Composable
-private fun StatusDot(color: Color) {
+private fun StatusDot(color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(10.dp)
             .background(color, RoundedCornerShape(50)),
     )
@@ -778,7 +778,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current.userStopped -> "服务被手动停止过，守护不会自动拉起\n" + modeLine(current)
                         else -> "服务没在跑，点「启动服务」\n" + modeLine(current)
                     },
-                    icon = { StatusDot(statusDotColor(current, busy)) },
+                    trailing = { StatusDot(statusDotColor(current, busy), Modifier.padding(start = 8.dp)) },
                     onClick = { if (busy == null && !refreshing) { refreshing = true; round += 1 } },
                 )
             }
@@ -845,7 +845,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
                         else -> "已是最新（${updateInfo?.local}）"
                     } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
-                    icon = { StatusDot(updateDotColor(updateInfo)) },
+                    trailing = { StatusDot(updateDotColor(updateInfo), Modifier.padding(start = 8.dp)) },
                     onClick = { checkBodyUpdate(false) })
             }
             if (updateInfo?.hasUpdate == true) {
