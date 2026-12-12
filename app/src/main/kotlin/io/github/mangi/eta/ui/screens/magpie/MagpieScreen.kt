@@ -66,7 +66,7 @@ private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/re
  *
  * 布局按「看到状态 → 做高频操作 → 改配置」三层排：
  * 1. 状态卡（常驻）：运行状态、版本、进程、形态与端口；
- * 2. 快捷操作（常驻，无折叠）：启动/停止网关、管理中心；运行日志在 ③ 末尾；
+ * 2. 快捷操作（常驻，无折叠）：启动/停止网关、管理中心；
  * 3. 三组可折叠配置：① 安装更新（未装时自动展开）、② 接入参数、③ 运行维护。
  */
 /*
@@ -467,10 +467,18 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         perform(MagpieController.Action.Restart, "重启")
                     }
                     EtaPreferenceDivider()
-                    EtaArrowPreference(title = "清空运行日志", summary = "只清 run/magpie.log 内容") {
-                        perform(MagpieController.Action.ClearLog, "清空运行日志")
-                    }
+                    EtaArrowPreference(
+                        title = "运行日志",
+                        summary = "单独一页看，可刷新、复制、清空",
+                    ) { onOpenLog() }
                     EtaPreferenceDivider()
+                    if (current?.appMode == true) {
+                        EtaArrowPreference(
+                            title = "卸载 App 模式",
+                            summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
+                        ) { uninstall() }
+                        EtaPreferenceDivider()
+                    }
                     RuntimeSection("数据")
                     EtaPreference(
                         title = "备份数据",
@@ -483,19 +491,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启",
                         onClick = { showMagpieRestore(uiContext, context, scope) },
                     )
-                    if (current?.appMode == true) {
-                        EtaPreferenceDivider()
-                        RuntimeSection("更多")
-                        EtaArrowPreference(
-                            title = "卸载 App 模式",
-                            summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
-                        ) { uninstall() }
-                    }
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "运行日志",
-                        summary = "单独一页看，可刷新、复制、清空",
-                    ) { onOpenLog() }
                 }
             }
         }
@@ -892,15 +887,13 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
             item { CouiSectionTitle(text = "维护") }
             item { CouiPreference(title = "重启网关", summary = "改过 magpie.config 后用这个生效", onClick = { perform(MagpieController.Action.Restart, "重启") }) }
-            item { CouiPreference(title = "清空运行日志", summary = "只清 run/magpie.log 内容", onClick = { perform(MagpieController.Action.ClearLog, "清空运行日志") }) }
+            item { CouiPreference(title = "运行日志", summary = "单独一页看，可刷新、复制、清空", onClick = onOpenLog) }
+            if (current?.appMode == true) {
+                item { CouiPreference(title = "卸载 App 模式", summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响", onClick = { uninstall() }) }
+            }
             item { CouiSectionTitle(text = "数据") }
             item { CouiPreference(title = "备份数据", summary = "配置/插件/登录态 → Download/FtaMagpie备份（约 4-5 MB）", onClick = { runMagpieBackup(scope, context) }) }
             item { CouiPreference(title = "恢复数据", summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启", onClick = { showMagpieRestore(uiContext, context, scope) }) }
-            if (current?.appMode == true) {
-                item { CouiSectionTitle(text = "更多") }
-                item { CouiPreference(title = "卸载 App 模式", summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响", onClick = { uninstall() }) }
-            }
-            item { CouiPreference(title = "运行日志", summary = "单独一页看，可刷新、复制、清空", onClick = onOpenLog) }
         }
         CouiPageBottomSpacer()
     }
