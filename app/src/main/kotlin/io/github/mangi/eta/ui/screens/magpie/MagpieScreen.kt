@@ -398,13 +398,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 if (updateLog.isNotBlank()) {
                     EtaPreference(title = "更新日志", summary = updateLog)
                 }
-                if (current?.appMode == true) {
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "卸载 App 模式",
-                        summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
-                    ) { uninstall() }
-                }
                 EtaPreferenceDivider()
                 EtaArrowPreference(
                     title = "模块下载页",
@@ -532,6 +525,13 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启",
                         onClick = { showMagpieRestore(uiContext, context, scope) },
                     )
+                    if (current?.appMode == true) {
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = "卸载 App 模式",
+                            summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
+                        ) { uninstall() }
+                    }
                 }
             }
         }
@@ -870,9 +870,6 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (updateLog.isNotBlank()) {
                 item { CouiPreference(title = "更新日志", summary = updateLog, showChevron = false) }
             }
-            if (current?.appMode == true) {
-                item { CouiPreference(title = "卸载 App 模式", summary = "停网关并删除 ${MagpiePaths.root()}", onClick = { uninstall() }) }
-            }
             item { CouiPreference(title = "模块下载页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { openUrl(context, MODULE_RELEASES_URL) }) }
         }
         CouiPreferenceGroup(title = "② 接入参数", collapsible = true, collapsed = !showAccess,
@@ -943,6 +940,9 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             item { CouiPreference(title = "清空运行日志", summary = "只清 run/magpie.log 内容", onClick = { perform(MagpieController.Action.ClearLog, "清空运行日志") }) }
             item { CouiPreference(title = "备份数据", summary = "配置/插件/登录态 → Download/FtaMagpie备份（约 4-5 MB）", onClick = { runMagpieBackup(scope, context) }) }
             item { CouiPreference(title = "恢复数据", summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启", onClick = { showMagpieRestore(uiContext, context, scope) }) }
+            if (current?.appMode == true) {
+                item { CouiPreference(title = "卸载 App 模式", summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响", onClick = { uninstall() }) }
+            }
         }
         CouiPageBottomSpacer()
     }

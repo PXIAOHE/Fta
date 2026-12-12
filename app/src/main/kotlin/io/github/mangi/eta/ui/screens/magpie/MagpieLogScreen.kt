@@ -74,7 +74,7 @@ private fun MagpieLogScreenMiuix(onBack: () -> Unit) {
                 }
                 EtaPreferenceDivider()
                 EtaArrowPreference(
-                    title = "清空日志",
+                    title = "清空",
                     summary = "调 magpie-log-clear.sh，只清 run/magpie.log",
                 ) {
                     scope.launch {
@@ -143,7 +143,7 @@ private fun MagpieLogScreenCoui(onBack: () -> Unit) {
                 })
             }
             item {
-                CouiPreference(title = "清空日志", summary = "调 magpie-log-clear.sh", onClick = {
+                CouiPreference(title = "清空", summary = "调 magpie-log-clear.sh", onClick = {
                     scope.launch {
                         val message = MagpieController.control(MagpieController.Action.ClearLog)
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
