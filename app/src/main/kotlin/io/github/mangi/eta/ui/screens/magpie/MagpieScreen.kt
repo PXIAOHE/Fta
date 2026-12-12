@@ -11,9 +11,12 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.mangi.eta.ui.app.LocalUiStyle
@@ -21,6 +24,7 @@ import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
 import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
 import io.github.mangi.eta.ui.components.coui.CouiPreference
+import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
 import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import io.github.mangi.eta.agent.magpie.MagpieLifecycle
 import io.github.mangi.eta.ui.components.EtaSwitchPreference
@@ -34,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
@@ -335,22 +340,16 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         if (showInstall) item(key = "install-body") {
             val current = status
             EtaPreferenceGroup {
-                EtaPreference(
-                    title = "安装目录",
-                    summary = MagpiePaths.root(),
-                    onClick = { pickParentDir(uiContext) },
-                )
-                EtaPreferenceDivider()
                 if (current?.appMode == true) {
-                    // 已装好就别再把「安装」摆成主操作：标题直接给状态，
-                    // 重装降级成下面那条「重新安装」，避免误点又下一遍 78 MB。
-                    EtaPreference(
+                    // 已安装：一行同时给状态 / 位置 / 换目录入口，点整行换目录。
+                    EtaArrowPreference(
                         title = "已安装（App 模式）",
                         summary = listOfNotNull(
                             current.version.takeIf { it.isNotBlank() }?.let { "v$it" },
                             "API ${current.apiPort} · 管理中心 ${current.webPort}",
+                            MagpiePaths.root(),
                         ).joinToString(" · "),
-                    )
+                    ) { pickParentDir(uiContext) }
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "重新安装（覆盖）",
@@ -456,7 +455,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 EtaPreferenceGroup {
                     EtaArrowPreference(
                         title = "③ 运行维护",
-                        summary = if (showRuntime) "已展开 · 点一下收起" else "已收起 · 版本 / 进程 / 重启 / 刷新 / 日志",
+                        summary = if (showRuntime) "已展开 · 点一下收起" else "已收起 · 退出 / 维护 / 数据",
                         onClick = { showRuntime = !showRuntime },
                     )
                 }
@@ -464,6 +463,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (showRuntime) item(key = "runtime-body") {
                 val current = status
                 EtaPreferenceGroup {
+                    RuntimeSection("退出行为")
                     EtaSwitchPreference(
                         title = "退出时停止网关",
                         summary = "Fta 从最近任务移除时立刻停网关，并写停止标记防止复活",
@@ -486,34 +486,16 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         },
                     )
                     EtaPreferenceDivider()
-                    EtaPreference(title = "网关版本", summary = current?.version.orEmpty().ifBlank { "—" })
-                    EtaPreferenceDivider()
-                    EtaPreference(
-                        title = "运行进程",
-                        summary = current?.takeIf { it.running }?.let {
-                            "pid ${it.pid} · ${it.mem} · 已运行 ${it.uptime}"
-                        } ?: "没有进程",
-                    )
-                    EtaPreferenceDivider()
-                    EtaPreference(title = "运行形态", summary = current?.let { modeLine(it).substringBefore(" · ") }.orEmpty().ifBlank { "—" })
-                    EtaPreferenceDivider()
-                    EtaPreference(
-                        title = "状态刷新时间",
-                        summary = current?.updated.orEmpty().ifBlank { "—" },
-                    )
-                    EtaPreferenceDivider()
+                    RuntimeSection("维护")
                     EtaArrowPreference(title = "重启网关", summary = "改过 magpie.config 后用这个生效") {
                         perform(MagpieController.Action.Restart, "重启")
-                    }
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(title = "刷新状态", summary = "重跑 status.sh 更新状态文件") {
-                        perform(MagpieController.Action.Refresh, "刷新状态")
                     }
                     EtaPreferenceDivider()
                     EtaArrowPreference(title = "清空运行日志", summary = "只清 run/magpie.log 内容") {
                         perform(MagpieController.Action.ClearLog, "清空运行日志")
                     }
                     EtaPreferenceDivider()
+                    RuntimeSection("数据")
                     EtaPreference(
                         title = "备份数据",
                         summary = "配置/插件/登录态 → Download/FtaMagpie备份（约 4-5 MB）",
@@ -527,6 +509,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     )
                     if (current?.appMode == true) {
                         EtaPreferenceDivider()
+                        RuntimeSection("更多")
                         EtaArrowPreference(
                             title = "卸载 App 模式",
                             summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
@@ -544,6 +527,23 @@ private fun modeLine(status: MagpieController.Status): String {
     val api = if (status.apiPort > 0) " · API ${status.apiPort}" else ""
     val web = if (status.webPort > 0) " · 管理中心 ${status.webPort}" else ""
     return form + api + web
+}
+
+/** ③ 运行维护里的小节标题（MIUIX 皮肤没有现成组件，用主题色小字 + 行内布局）。 */
+@Composable
+private fun RuntimeSection(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 2.dp, start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.SemiBold),
+            color = MiuixTheme.colorScheme.primary,
+        )
+    }
 }
 
 private fun copyText(context: Context, label: String, text: String) {
@@ -820,19 +820,15 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
         CouiPreferenceGroup(title = "① 安装更新", collapsible = true, collapsed = !showInstall,
             onToggleCollapse = { showInstall = !showInstall }) {
-            item {
-                CouiPreference(title = "安装目录",
-                    summary = MagpiePaths.root(),
-                    onClick = { pickParentDir(uiContext) })
-            }
             if (current?.appMode == true) {
-                // 已装好就把「安装」从主操作里拿掉：先给状态，重装降级成独立一行。
                 item {
                     CouiPreference(title = "已安装（App 模式）",
                         summary = listOfNotNull(
                             current?.version?.takeIf { it.isNotBlank() }?.let { "v$it" },
                             "API ${current?.apiPort} · 管理中心 ${current?.webPort}",
-                        ).joinToString(" · "))
+                            MagpiePaths.root(),
+                        ).joinToString(" · "),
+                        onClick = { pickParentDir(uiContext) })
                 }
                 item {
                     CouiPreference(title = "重新安装（覆盖）",
@@ -903,6 +899,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
         CouiPreferenceGroup(title = "③ 运行维护", collapsible = true, collapsed = !showRuntime,
             onToggleCollapse = { showRuntime = !showRuntime }) {
+            item { CouiSectionTitle(text = "退出行为") }
             item {
                 CouiSwitchPreference(
                     title = "退出时停止网关",
@@ -927,20 +924,14 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     },
                 )
             }
-            item { CouiPreference(title = "网关版本", summary = current?.version.orEmpty().ifBlank { "—" }, showChevron = false) }
-            item {
-                CouiPreference(title = "运行进程", summary = current?.takeIf { it.running }?.let {
-                    "pid ${it.pid} · ${it.mem} · 已运行 ${it.uptime}"
-                } ?: "没有进程", showChevron = false)
-            }
-            item { CouiPreference(title = "运行形态", summary = current?.let { modeLine(it) } ?: "—", showChevron = false) }
-            item { CouiPreference(title = "状态刷新时间", summary = current?.updated.orEmpty().ifBlank { "—" }, showChevron = false) }
+            item { CouiSectionTitle(text = "维护") }
             item { CouiPreference(title = "重启网关", summary = "改过 magpie.config 后用这个生效", onClick = { perform(MagpieController.Action.Restart, "重启") }) }
-            item { CouiPreference(title = "刷新状态", summary = "重跑 status.sh", onClick = { perform(MagpieController.Action.Refresh, "刷新状态") }) }
             item { CouiPreference(title = "清空运行日志", summary = "只清 run/magpie.log 内容", onClick = { perform(MagpieController.Action.ClearLog, "清空运行日志") }) }
+            item { CouiSectionTitle(text = "数据") }
             item { CouiPreference(title = "备份数据", summary = "配置/插件/登录态 → Download/FtaMagpie备份（约 4-5 MB）", onClick = { runMagpieBackup(scope, context) }) }
             item { CouiPreference(title = "恢复数据", summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启", onClick = { showMagpieRestore(uiContext, context, scope) }) }
             if (current?.appMode == true) {
+                item { CouiSectionTitle(text = "更多") }
                 item { CouiPreference(title = "卸载 App 模式", summary = "停网关并删除 ${MagpiePaths.root()}；KSU 模块不受影响", onClick = { uninstall() }) }
             }
         }
