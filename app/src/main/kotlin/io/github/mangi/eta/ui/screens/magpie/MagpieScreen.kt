@@ -278,7 +278,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     summary = if (running) {
                         "停掉 App 模式实例；守护会记住这次手动停止，不再自动拉起"
                     } else {
-                        "拉起 App 模式实例（3445 \/ 3440）"
+                        "拉起 App 模式实例（3445/3440）"
                     },
                 ) {
                     if (running) perform(MagpieController.Action.Stop, "停止")
@@ -776,7 +776,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             item {
                 val running = status?.running == true
                 CouiPreference(title = if (running) "停止网关" else "启动网关",
-                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445 \/ 3440）",
+                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445/3440）",
                     onClick = { if (running) perform(MagpieController.Action.Stop, "停止") else perform(MagpieController.Action.Start, "启动") })
             }
             item {
