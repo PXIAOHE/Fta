@@ -17,6 +17,8 @@ data class AppearanceSettings(
     val predictiveBackEnabled: Boolean = true,
     /** 消息气泡底部显示发送时间（今天只显 HH:mm，本年显月日，跨年显完整日期）。 */
     val showMessageTimestamp: Boolean = true,
+    /** 桌面图标 id：见 AppIconCatalog，默认经典白。 */
+    val appIconId: String = "default",
 )
 
 @Serializable

@@ -79,6 +79,7 @@ import io.github.mangi.eta.core.CrashReportSummary
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.AppIconSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.SettingsScreen
 import io.github.mangi.eta.ui.components.CharacterAvatar
@@ -1001,6 +1002,9 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.AppearanceSettings>(swipeDismiss = activeSwipeDismiss) {
                         AppearanceSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.AppIconSettings>(swipeDismiss = activeSwipeDismiss) {
+                        AppIconSettingsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.DataBackup>(swipeDismiss = activeSwipeDismiss) {
                         DataBackupScreen(

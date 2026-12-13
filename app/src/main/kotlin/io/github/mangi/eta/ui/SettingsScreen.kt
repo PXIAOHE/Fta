@@ -1034,6 +1034,13 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
+                            title = stringResource(R.string.app_icon_settings_title),
+                            icon = { CouiSettingsIcon(Icons.Rounded.Star, SettingsIconColors.Yellow) },
+                            onClick = { onNavigate(AppRoute.AppIconSettings) },
+                        )
+                    }
+                    item {
+                        CouiPreference(
                             title = stringResource(R.string.speech_settings_title),
                             icon = { CouiSettingsIcon(Icons.Rounded.Mic, SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.SpeechSettings) },
@@ -1533,6 +1540,11 @@ private fun SettingsPageContent(
                                 title = stringResource(R.string.appearance_title),
                                 startAction = { SettingsIcon(Icons.Rounded.Palette) },
                                 onClick = { onNavigate(AppRoute.AppearanceSettings) },
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.app_icon_settings_title),
+                                startAction = { SettingsIcon(Icons.Rounded.Star) },
+                                onClick = { onNavigate(AppRoute.AppIconSettings) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.speech_settings_title),
