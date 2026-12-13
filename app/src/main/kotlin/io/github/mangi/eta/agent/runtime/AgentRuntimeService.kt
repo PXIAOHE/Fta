@@ -105,6 +105,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     @Volatile private var lastGuiOwnerRunId: String? = null
     private var displayedRun: RuntimeRunRegistry.Run? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
+    private var cpuWakeLock: PowerManager.WakeLock? = null
     private var localPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private var windowManager: WindowManager? = null
@@ -209,6 +210,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
         localPrefsListener = null
         setKeepScreenOn(false)
+        releaseCpuWakeLock()
         runs.all().forEach { run ->
             run.releaseIncoming()
             run.session.cancel(
@@ -1121,6 +1123,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     !run.session.controller.isPaused
             }
         setKeepScreenOn(enabled)
+        updateCpuWakeLock()
     }
 
     private fun applyGuiControlState(guiState: GuiControlCoordinator.State) {
@@ -1230,6 +1233,41 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             screenWakeLock?.let { wakeLock ->
                 if (wakeLock.isHeld) runCatching { wakeLock.release() }
             }
+        }
+    }
+
+    /**
+     * run 期间持 PARTIAL_WAKE_LOCK：屏幕可以关，但 CPU 不休眠。
+     * SCREEN_BRIGHT_WAKE_LOCK 只防自动息屏，防不住电源键锁屏，锁屏后 CPU 一旦 suspend，
+     * 模型流式长连接会在静默期被断，表现为「锁屏就中断，回前台才被拉起」。
+     */
+    @SuppressLint("WakelockTimeout")
+    private fun updateCpuWakeLock() {
+        val needed = !destroyed && runs.all().any { run ->
+            !run.session.isTerminal && !run.session.controller.isCancelled
+        }
+        if (!needed) {
+            releaseCpuWakeLock()
+            return
+        }
+        val wakeLock = cpuWakeLock ?: runCatching {
+            getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_CPU_TAG)
+                ?.apply { setReferenceCounted(false) }
+        }.getOrNull()?.also { cpuWakeLock = it } ?: return
+        if (!wakeLock.isHeld) {
+            val acquired = runCatching { wakeLock.acquire() }.isSuccess
+            if (acquired) {
+                AndroidAgentLogger.debug {
+                    "cpu wake lock acquired for ${runs.all().size} active run(s)"
+                }
+            }
+        }
+    }
+
+    private fun releaseCpuWakeLock() {
+        cpuWakeLock?.let { wakeLock ->
+            if (wakeLock.isHeld) runCatching { wakeLock.release() }
         }
     }
 
@@ -1786,6 +1824,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
         private const val ACTION_KEEP_ALIVE = "io.github.mangi.eta.agent.runtime.KEEP_ALIVE"
         private const val WAKE_LOCK_TAG = "Fta:AgentRun"
+        private const val WAKE_LOCK_CPU_TAG = "Fta:AgentRun:CPU"
         private const val LEGACY_STOPPED_ERROR = "已停止"
         private const val SYNTHETIC_STOPPED_ERROR = "eta_status:stopped"
         private const val HIDE_DELAY_MS = 2_500L
