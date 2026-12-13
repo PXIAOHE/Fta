@@ -313,6 +313,11 @@ private fun AppIconSettingsScreenMiuix(
                 }
             }
         }
+        // MIUIX 分支自身不带 imePadding，聚焦输入框时键盘会盖住底部内容，
+        // 这里补一段底部留白，让 GlassTextField 不被软键盘/手势条遮挡。
+        item(key = "icon_bottom_spacer") {
+            Spacer(modifier = Modifier.height(48.dp))
+        }
     }
 }
 
