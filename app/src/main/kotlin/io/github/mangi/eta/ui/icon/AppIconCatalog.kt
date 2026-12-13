@@ -20,16 +20,20 @@ internal data class AppIconPreset(
 internal object AppIconCatalog {
     const val DEFAULT_ID = "default"
 
-    // alias 用相对名（前导点），ComponentName 按 context.packageName 展开，适配任意包名
+    // namespace 是 io.github.mangi.eta（build.gradle.kts），manifest 的相对类名
+    // 按 namespace 展开，而不是按 applicationId（io.github.spfn.eta）。
+    // 这里直接写完整类名（dumpsys 证实为 io.github.spfn.eta/io.github.mangi.eta.ui.LauncherIconXxx）。
+    private const val ALIAS_PREFIX = "io.github.mangi.eta.ui."
+
     val presets: List<AppIconPreset> = listOf(
-        AppIconPreset("default", ".ui.LauncherIconDefault", R.string.app_icon_default, R.mipmap.ic_launcher),
-        AppIconPreset("obsidian", ".ui.LauncherIconObsidian", R.string.app_icon_obsidian, R.mipmap.ic_launcher_obsidian),
-        AppIconPreset("liquid_glass", ".ui.LauncherIconLiquidGlass", R.string.app_icon_liquid_glass, R.mipmap.ic_launcher_liquid_glass),
-        AppIconPreset("aurora", ".ui.LauncherIconAurora", R.string.app_icon_aurora, R.mipmap.ic_launcher_aurora),
-        AppIconPreset("sunset", ".ui.LauncherIconSunset", R.string.app_icon_sunset, R.mipmap.ic_launcher_sunset),
-        AppIconPreset("mint", ".ui.LauncherIconMint", R.string.app_icon_mint, R.mipmap.ic_launcher_mint),
-        AppIconPreset("terminal", ".ui.LauncherIconTerminal", R.string.app_icon_terminal, R.mipmap.ic_launcher_terminal),
-        AppIconPreset("minimal", ".ui.LauncherIconMinimal", R.string.app_icon_minimal, R.mipmap.ic_launcher_minimal),
+        AppIconPreset("default", "${ALIAS_PREFIX}LauncherIconDefault", R.string.app_icon_default, R.mipmap.ic_launcher),
+        AppIconPreset("obsidian", "${ALIAS_PREFIX}LauncherIconObsidian", R.string.app_icon_obsidian, R.mipmap.ic_launcher_obsidian),
+        AppIconPreset("liquid_glass", "${ALIAS_PREFIX}LauncherIconLiquidGlass", R.string.app_icon_liquid_glass, R.mipmap.ic_launcher_liquid_glass),
+        AppIconPreset("aurora", "${ALIAS_PREFIX}LauncherIconAurora", R.string.app_icon_aurora, R.mipmap.ic_launcher_aurora),
+        AppIconPreset("sunset", "${ALIAS_PREFIX}LauncherIconSunset", R.string.app_icon_sunset, R.mipmap.ic_launcher_sunset),
+        AppIconPreset("mint", "${ALIAS_PREFIX}LauncherIconMint", R.string.app_icon_mint, R.mipmap.ic_launcher_mint),
+        AppIconPreset("terminal", "${ALIAS_PREFIX}LauncherIconTerminal", R.string.app_icon_terminal, R.mipmap.ic_launcher_terminal),
+        AppIconPreset("minimal", "${ALIAS_PREFIX}LauncherIconMinimal", R.string.app_icon_minimal, R.mipmap.ic_launcher_minimal),
     )
 
     fun findById(id: String?): AppIconPreset =

@@ -54,11 +54,11 @@ internal object AppIconManager {
     }
 
     /**
-     * ComponentName 的 className 必须以完整包名开头：相对名（前导点）只在
-     * AndroidManifest 里有效，传到 Java 侧不会自动展开。这里手动拼全限定名。
+     * ComponentName 的 className 需要完整类名。AppIconCatalog 里存的就是
+     * 按 namespace 展开的完整类名（io.github.mangi.eta.ui.LauncherIconXxx），
+     * 直接使用；pkg 取 applicationId（io.github.spfn.eta）。两者拼起来正好等于
+     * PMS 注册的组件标识 io.github.spfn.eta/io.github.mangi.eta.ui.LauncherIconXxx。
      */
-    private fun componentOf(pkg: String, className: String): ComponentName {
-        val full = className.removePrefix(".").let { "$pkg.$it" }
-        return ComponentName(pkg, full)
-    }
+    private fun componentOf(pkg: String, className: String): ComponentName =
+        ComponentName(pkg, className)
 }
