@@ -382,8 +382,7 @@ private fun AppIconSettingsScreenCoui(
         title = stringResource(R.string.app_icon_settings_title),
         onBack = onBack,
     ) {
-        item(key = "icon_presets") {
-            CouiSectionTitle(text = stringResource(R.string.app_icon_presets_section))
+        CouiSectionTitle(text = stringResource(R.string.app_icon_presets_section))
             io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup {
                 item {
                     Column(
@@ -418,10 +417,8 @@ private fun AppIconSettingsScreenCoui(
                     }
                 }
             }
-        }
 
-        item(key = "icon_custom_shortcut") {
-            CouiSectionTitle(text = stringResource(R.string.app_icon_custom_section))
+        CouiSectionTitle(text = stringResource(R.string.app_icon_custom_section))
             io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup {
                 item {
                     Column(
@@ -541,7 +538,6 @@ private fun AppIconSettingsScreenCoui(
                     }
                 }
             }
-        }
         CouiPageBottomSpacer()
     }
 }
