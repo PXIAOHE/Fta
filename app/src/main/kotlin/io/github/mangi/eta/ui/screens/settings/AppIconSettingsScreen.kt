@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -95,6 +98,16 @@ private fun AppIconSettingsScreenMiuix(
     }
     var customBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val shortcutNameState = remember { TextFieldState(context.getString(R.string.app_name)) }
+    val listState = rememberLazyListState()
+    // 键盘弹起时列表视口被压缩（MiuixScaffoldPage 内已 imePadding），
+    // 这里再把列表滚到末尾，保证底部的「APP 名字」输入框一定露在键盘上方。
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            val last = listState.layoutInfo.totalItemsCount - 1
+            if (last >= 0) listState.animateScrollToItem(last)
+        }
+    }
 
     val handleSelectedUri: (android.net.Uri?) -> Unit = { uri ->
         if (uri != null) {
@@ -148,6 +161,7 @@ private fun AppIconSettingsScreenMiuix(
     MiuixScaffoldPage(
         title = stringResource(R.string.app_icon_settings_title),
         onBack = onBack,
+        listState = listState,
     ) {
         item(key = "icon_presets") {
             SmallTitle(text = stringResource(R.string.app_icon_presets_section))
@@ -312,11 +326,6 @@ private fun AppIconSettingsScreenMiuix(
                     )
                 }
             }
-        }
-        // MIUIX 分支自身不带 imePadding，聚焦输入框时键盘会盖住底部内容，
-        // 这里补一段底部留白，让 GlassTextField 不被软键盘/手势条遮挡。
-        item(key = "icon_bottom_spacer") {
-            Spacer(modifier = Modifier.height(48.dp))
         }
     }
 }

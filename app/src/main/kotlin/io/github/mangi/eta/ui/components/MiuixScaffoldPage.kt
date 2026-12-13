@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.app.LocalGlassPageBackdrop
@@ -70,6 +72,8 @@ fun MiuixScaffoldPage(
         derivedStateOf { listState.canScrollBackward }
     }
     val expandable = !compactTitle && !rememberIsWideScreen()
+    // 键盘弹起时让列表内容避让（chroot/COUI 骨架已在 CouiScaffoldPage 内做过同样处理）。
+    val imeAware = LocalWindowInfo.current.isWindowFocused
     val scrollState = scrollBehavior.state
     val isTopBarGlassActive by remember(listState, scrollState) {
         derivedStateOf {
@@ -110,6 +114,7 @@ fun MiuixScaffoldPage(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(if (imeAware) Modifier.imePadding() else Modifier)
                         .captureGlassBackdrop(
                             if (captureActive) pageBackdrop else null,
                         )
