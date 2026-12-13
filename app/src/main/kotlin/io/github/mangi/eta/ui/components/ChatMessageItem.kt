@@ -1187,6 +1187,7 @@ private fun ContextCompactionMarker(
 
 // ── Agent 结果 ───────────────────────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgentMessageBlock(
     message: AgentMessageUi,
@@ -1336,14 +1337,17 @@ private fun AgentMessageBlock(
             enter = fadeIn(tween(160)) + expandVertically(tween(160), expandFrom = Alignment.Top),
             exit = fadeOut(tween(120)) + shrinkVertically(tween(120), shrinkTowards = Alignment.Top),
         ) {
-            Row(
+            // 用 FlowRow 而不是 Row：按钮 + 统计胶囊 + 候选切换器在窄屏会超宽，
+            // Row 会把超出部分压成竖排（候选切换器的 "2/2" 被挤成一行一个字），FlowRow 换行即可。
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     // 抵消首个按钮的内部水平留白，使图标与上方正文及工作过程图标共用左侧中心线。
                     .offset(x = -AnswerActionCenterOffset)
                     .padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 AnswerActionButton(
                     icon = if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
@@ -1419,7 +1423,6 @@ private fun AgentMessageBlock(
                         )
                     }
                     if (message.characterEditable && message.candidateCount > 1) {
-                        Spacer(Modifier.weight(1f))
                         CandidateSwitcher(
                             selected = message.selectedCandidate,
                             count = message.candidateCount,
@@ -1530,6 +1533,8 @@ private fun CandidateSwitcher(
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.widthIn(min = 28.dp),
         )
         AnswerActionButton(

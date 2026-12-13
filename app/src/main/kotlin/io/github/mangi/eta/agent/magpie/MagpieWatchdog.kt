@@ -33,6 +33,7 @@ internal object MagpieWatchdog {
     // 认「-magpie」：旧 eta-magpie 与新 fta-magpie 都算本 App 实例；模块路径没有连字符，不误认
     private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c -- \"-magpie\""
     private fun stoppedProbe() = "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0"
+    private fun exitProbe() = "test -f ${MagpiePaths.root()}/run/.exit_stopped && echo 1 || echo 0"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val started = AtomicBoolean(false)
@@ -42,11 +43,17 @@ internal object MagpieWatchdog {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
             AndroidAgentLogger.info("magpie watchdog started")
+            // 先查一次再睡：App 刚回到前台时靠 kick()/首轮立即检查把网关快点拉起来。
             while (true) {
-                delay(POLL_MS)
                 runCatching { pollOnce() }
+                delay(POLL_MS)
             }
         }
+    }
+
+    /** App 回到前台时立刻触发一轮检查，不必等 30 秒轮询。 */
+    fun kick() {
+        scope.launch { runCatching { pollOnce() } }
     }
 
     private suspend fun pollOnce() {
@@ -54,6 +61,12 @@ internal object MagpieWatchdog {
         if (!installed) return
         if (readInt(stoppedProbe()) == 1) {
             // 用户手动停过：清掉宽限时间，别在标记消失前抢跑
+            lastAttemptMs.set(0L)
+            return
+        }
+        // 「退出即停」写下的标记：说明用户已经把 Fta 从最近任务移除，别再拉回来。
+        // 回到 App 时由 MagpieLifecycle.onAppForeground() 清掉它并 kick()。
+        if (readInt(exitProbe()) == 1) {
             lastAttemptMs.set(0L)
             return
         }

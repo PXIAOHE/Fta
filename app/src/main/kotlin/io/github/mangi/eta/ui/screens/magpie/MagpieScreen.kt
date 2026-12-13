@@ -442,7 +442,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     RuntimeSection("退出行为")
                     EtaSwitchPreference(
                         title = "退出时停止网关",
-                        summary = "Fta 从最近任务移除时立刻停网关，并写停止标记防止复活",
+                        summary = "Fta 从最近任务移除时立刻停网关；下次打开 Fta 时自动重新启动",
                         checked = exitPolicy == MagpieLifecycle.POLICY_KILL,
                         onCheckedChange = { enabled ->
                             val next = if (enabled) MagpieLifecycle.POLICY_KILL else MagpieLifecycle.POLICY_NONE

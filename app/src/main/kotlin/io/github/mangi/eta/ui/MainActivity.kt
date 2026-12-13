@@ -138,6 +138,8 @@ class MainActivity : ComponentActivity() {
         startedInstances.add(this)
         isInForeground = true
         AgentRuntimeService.onEtaUiVisibilityChanged()
+        // 进入 App：若上次是「退出即停」，这里清标记并让看门狗立刻把网关拉起来。
+        io.github.mangi.eta.agent.magpie.MagpieLifecycle.onAppForeground(this)
     }
 
     override fun onStop() {

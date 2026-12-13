@@ -8,6 +8,10 @@ import android.os.SystemClock
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.core.AndroidAgentLogger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Magpie 网关与 Fta 退出行为：
@@ -16,6 +20,8 @@ import io.github.mangi.eta.core.AndroidAgentLogger
  * - REVIVE：每 5 分钟由 AlarmManager 唤醒检查器，网关进程不在就拉起（Fta 进程已死也有效）
  */
 internal object MagpieLifecycle {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     const val POLICY_NONE = "none"
     const val POLICY_KILL = "kill"
@@ -121,6 +127,37 @@ internal object MagpieLifecycle {
             POLICY_REVIVE -> runCatching { scheduleRevive(app) }
                 .onFailure { AndroidAgentLogger.warn("magpie revive restore failed: ${it::class.java.simpleName}") }
             else -> Unit
+        }
+    }
+
+    /**
+     * App 回到前台：实现「进入即自动打开网关」。
+     *
+     * kill 策略下退出时会写 .exit_stopped，这里把它清掉并让看门狗立刻检查一轮；
+     * .user_stopped（用户手动点停止网关）不动 —— 手动停止仍然不会被自动拉起。
+     */
+    fun onAppForeground(context: Context) {
+        val app = context.applicationContext
+        if (policy(app) != POLICY_KILL) {
+            MagpieWatchdog.kick()
+            return
+        }
+        scope.launch {
+            runCatching {
+                val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+                try {
+                    executor.execute(
+                        "rm -f ${MagpiePaths.root()}/run/.exit_stopped",
+                        timeoutMillis = 5_000L,
+                        maxOutputBytes = 16,
+                    )
+                } finally {
+                    executor.close()
+                }
+            }.onFailure { error ->
+                AndroidAgentLogger.warn("magpie exit flag clear failed: ${error::class.java.simpleName}")
+            }
+            MagpieWatchdog.kick()
         }
     }
 }

@@ -59,7 +59,7 @@ internal class MagpieExitService : Service() {
         }
         scope.launch {
             try {
-                val message = MagpieController.control(MagpieController.Action.Stop)
+                val message = MagpieController.control(MagpieController.Action.StopForExit)
                 AndroidAgentLogger.info("magpie exit-kill: $message")
             } catch (error: Throwable) {
                 AndroidAgentLogger.warn("magpie exit-kill failed: type=${error::class.java.simpleName}")

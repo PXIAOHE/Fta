@@ -23,7 +23,8 @@ internal object MagpieController {
     /** 一次读取用 SOH 分段，避免和 JSON 内容撞标记。 */
     private const val SEP = "\u0001"
 
-    enum class Action { Start, Stop, Restart, Refresh, ClearLog }
+    /** StopForExit：Fta 被划掉时的停止，只写 .exit_stopped，好让下次打开 App 自动拉起。 */
+    enum class Action { Start, Stop, StopForExit, Restart, Refresh, ClearLog }
 
     /** App 模式与模块模式的路径差一处，其余脚本名一致。 */
     private data class Layout(
@@ -38,6 +39,7 @@ internal object MagpieController {
         val statusJson = "$moduleDir/webroot/status.json"
         val logFile = "$dataDir/run/magpie.log"
         val stoppedFlag = "$dataDir/run/.user_stopped"
+        val exitFlag = "$dataDir/run/.exit_stopped"
     }
 
     /** App 模式布局：根目录可配（见 [MagpiePaths]），每次解析时现取。 */
@@ -163,11 +165,18 @@ internal object MagpieController {
             } else {
                 "sh ${layout.serviceScript} stop"
             }
+            Action.StopForExit -> if (layout.appMode) {
+                // 退出即停：只写 .exit_stopped。手动停止写的是 .user_stopped，
+                // 两者分开，才能做到「退出彻底停、再次进入自动开」。
+                "touch ${layout.exitFlag}; sh ${layout.serviceScript} stop"
+            } else {
+                "sh ${layout.serviceScript} stop"
+            }
             Action.Start -> {
                 if (layout.appMode) {
                     // 先 stop 再 start：换目录重装后旧实例可能还占着端口，
                     // stop 用放宽后的进程匹配能把它杀掉，否则新实例 bind 失败空转。
-                    "rm -f ${layout.stoppedFlag}; " +
+                    "rm -f ${layout.stoppedFlag} ${layout.exitFlag}; " +
                         "sh ${layout.serviceScript} stop; sh ${layout.serviceScript} start"
                 } else {
                     "sh ${layout.serviceScript} start"
@@ -175,7 +184,7 @@ internal object MagpieController {
             }
             Action.Restart -> if (layout.appMode) {
                 // 手动停止会写 .user_stopped；重启不清掉的话 watchdog/复活器永远不再拉起
-                "rm -f ${layout.stoppedFlag}; sh ${layout.serviceScript} restart"
+                "rm -f ${layout.stoppedFlag} ${layout.exitFlag}; sh ${layout.serviceScript} restart"
             } else {
                 "sh ${layout.serviceScript} restart"
             }
@@ -211,6 +220,7 @@ internal object MagpieController {
     private fun nameOf(action: Action): String = when (action) {
         Action.Start -> "启动"
         Action.Stop -> "停止"
+        Action.StopForExit -> "退出停止"
         Action.Restart -> "重启"
         Action.Refresh -> "刷新状态"
         Action.ClearLog -> "清空日志"
