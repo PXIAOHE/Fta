@@ -7,8 +7,8 @@ import android.content.pm.PackageManager
 /**
  * 桌面图标切换：8 个 activity-alias 各带 LAUNCHER，靠
  * setComponentEnabledSetting 启用目标 alias 并禁用其余。
- * alias 类名用相对名（前导点），ComponentName(pkg, 相对名) 会自动按包名展开，
- * 因此不写死 applicationId，任何包名都适配。
+ * alias 在 AndroidManifest 里用相对名（前导点，按 applicationId 展开）；
+ * Kotlin 侧必须手拼全限定名（componentOf），ComponentName 不会自动展开。
  */
 internal object AppIconManager {
 
@@ -17,7 +17,7 @@ internal object AppIconManager {
         val pkg = context.packageName
         AppIconCatalog.presets.forEach { preset ->
             val state = runCatching {
-                pm.getComponentEnabledSetting(ComponentName(pkg, preset.aliasClassName))
+                pm.getComponentEnabledSetting(componentOf(pkg, preset.aliasClassName))
             }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
             if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
                 return preset.id
@@ -36,14 +36,14 @@ internal object AppIconManager {
         val pkg = context.packageName
         return runCatching {
             pm.setComponentEnabledSetting(
-                ComponentName(pkg, target.aliasClassName),
+                componentOf(pkg, target.aliasClassName),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP,
             )
             AppIconCatalog.presets.forEach { preset ->
                 if (preset.id != target.id) {
                     pm.setComponentEnabledSetting(
-                        ComponentName(pkg, preset.aliasClassName),
+                        componentOf(pkg, preset.aliasClassName),
                         PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                         PackageManager.DONT_KILL_APP,
                     )
@@ -51,5 +51,14 @@ internal object AppIconManager {
             }
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * ComponentName 的 className 必须以完整包名开头：相对名（前导点）只在
+     * AndroidManifest 里有效，传到 Java 侧不会自动展开。这里手动拼全限定名。
+     */
+    private fun componentOf(pkg: String, className: String): ComponentName {
+        val full = className.removePrefix(".").let { "$pkg.$it" }
+        return ComponentName(pkg, full)
     }
 }
