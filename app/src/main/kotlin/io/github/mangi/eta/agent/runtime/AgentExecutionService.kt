@@ -231,6 +231,17 @@ internal class AgentExecutionService : Service() {
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
 
+        // 锁屏上展示的替代版本：只给「N 个任务进行中 / 状态词」，不含任务原文。
+        // 没有 publicVersion 时，VISIBILITY_PRIVATE 在部分 ROM 上会退化成空白卡片。
+        val publicVersion = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(BRAND_COLOR)
+            .setContentTitle(content.publicTitle)
+            .setContentText(content.publicText.ifBlank { content.publicTitle })
+            .setOngoing(true)
+            .build()
+        builder.setPublicVersion(publicVersion)
+
         if (content.kind == ExecutionNotificationContent.Kind.AGENT_RUN) {
             val runId = primaryRunId
             // Android 通知最多渲染 3 个 action，超出的直接不显示（HyperOS 上还会把卡片撑破、
