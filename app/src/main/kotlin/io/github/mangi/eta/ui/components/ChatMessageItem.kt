@@ -395,6 +395,17 @@ internal fun ChatMessageItem(
                 showMessageActions = showMessageActions,
                 showBranchAction = showBranchAction,
                 onBranch = { onBranchMessage(message.id) },
+                // 被中断过的回复（停止/报错但保留了内容）：按钮语义是「重试」而不是「重新生成」
+                regenerateTooltip = if (message.isInterrupted) {
+                    stringResource(R.string.action_retry)
+                } else {
+                    stringResource(R.string.ui_regenerate_2e1905)
+                },
+                regenerateContentDescription = if (message.isInterrupted) {
+                    stringResource(R.string.action_retry)
+                } else {
+                    stringResource(R.string.ui_regenerate_reply_84a7d9)
+                },
                 messageActionsEnabled = messageActionsEnabled,
                 onDelete = { onDeleteMessage(message.id) },
                 onRegenerate = { onRegenerateMessage(message.id) },
@@ -1198,6 +1209,8 @@ private fun AgentMessageBlock(
     showMessageActions: Boolean,
     showBranchAction: Boolean = false,
     onBranch: () -> Unit = {},
+    regenerateTooltip: String = stringResource(R.string.ui_regenerate_2e1905),
+    regenerateContentDescription: String = stringResource(R.string.ui_regenerate_reply_84a7d9),
     messageActionsEnabled: Boolean,
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
@@ -1390,10 +1403,10 @@ private fun AgentMessageBlock(
                             )
                         }
                     }
-                    TooltipBox(text = stringResource(R.string.ui_regenerate_2e1905), enabled = messageActionsEnabled) {
+                    TooltipBox(text = regenerateTooltip, enabled = messageActionsEnabled) {
                         AnswerActionButton(
                             icon = ChatActionIcons.Refresh,
-                            contentDescription = stringResource(R.string.ui_regenerate_reply_84a7d9),
+                            contentDescription = regenerateContentDescription,
                             onClick = onRegenerate,
                             enabled = messageActionsEnabled,
                         )

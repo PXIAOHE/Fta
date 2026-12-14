@@ -54,6 +54,8 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 fun AgentAppTheme(
     appearance: AppearanceSettings,
     provideGlassHost: Boolean = false,
+    /** 是否允许离屏采集窗口背景做玻璃。内嵌 WebView 的窗口必须关掉，否则挂载/卸载离屏录制会让网页闪烁。 */
+    captureSceneBackdrop: Boolean = provideGlassHost,
     onResolvedDarkModeChange: (Boolean) -> Unit = {},
     systemOverlay: Boolean = false,
     content: @Composable () -> Unit,
@@ -232,16 +234,18 @@ fun AgentAppTheme(
                         }
                     } else if (provideGlassHost) {
                         val surfaceColor = themedMiuixColors.surface
-                        val delegateBackdrop = rememberGlassBackdrop(surfaceColor)
+                        val delegateBackdrop =
+                            if (captureSceneBackdrop) rememberGlassBackdrop(surfaceColor) else null
                         val sceneBackdrop = remember(delegateBackdrop, surfaceColor) {
                             delegateBackdrop?.let { DemandSceneBackdrop(it, fallbackColor = surfaceColor) }
                         }
                         val topLayer = remember { EtaTopLayerState() }
                         var hasActiveMiuixPopup by remember { mutableStateOf(false) }
                         var hasActiveTopLayerOverlay by remember { mutableStateOf(false) }
-                        val hasActiveOverlay = hasActiveMiuixPopup || hasActiveTopLayerOverlay ||
-                            sceneBackdrop?.pinned == true
-                        val captureActive = hasActiveOverlay || sceneBackdrop?.isActive == true
+                        val hasActiveOverlay = captureSceneBackdrop &&
+                            (hasActiveMiuixPopup || hasActiveTopLayerOverlay || sceneBackdrop?.pinned == true)
+                        val captureActive = captureSceneBackdrop &&
+                            (hasActiveOverlay || sceneBackdrop?.isActive == true)
                         if (sceneBackdrop != null) {
                             SideEffect {
                                 sceneBackdrop.setDelegateAttached(captureActive)

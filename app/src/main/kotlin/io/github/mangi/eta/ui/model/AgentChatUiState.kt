@@ -78,6 +78,8 @@ data class AgentMessageUi(
     override val id: String,
     val content: String,
     val isStreaming: Boolean = false,
+    /** 本轮被中断（停止/报错）且保留了已生成内容：操作栏按钮改称「重试」。 */
+    val isInterrupted: Boolean = false,
     val renderMarkdown: Boolean = true,
     val usage: TokenUsageUi? = null,
     val characterEditable: Boolean = false,

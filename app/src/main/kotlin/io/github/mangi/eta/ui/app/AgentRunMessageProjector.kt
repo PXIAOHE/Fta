@@ -801,6 +801,19 @@ internal class AgentRunMessageProjector(
                 }
             }
             val target = messages[targetIndex] as AgentMessageUi
+            if (notice != null && target.content.isNotBlank()) {
+                // 中断/出错时此前已流出的内容不丢：保留正文并打中断标记（操作栏显示「重试」），
+                // 再把系统通知单独追加在后面，两者都能被看到。
+                val kept = target.copy(
+                    isStreaming = false,
+                    renderMarkdown = true,
+                    isInterrupted = true,
+                )
+                val appended = messages.mapIndexed { index, message ->
+                    if (index == targetIndex) kept else message
+                }
+                return appended + SystemNoticeMessageUi("${target.id}-notice", notice, detail)
+            }
             val replacement = if (notice != null) SystemNoticeMessageUi(target.id, notice, detail) else {
                 val round = target.id.assistantRound(runId)
                 val sameRoundBlocks = round?.let {
