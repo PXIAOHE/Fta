@@ -82,11 +82,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.icon.glass.Add
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun ScheduledTasksScreen(
@@ -208,7 +209,7 @@ internal fun ScheduledTasksScreen(
                 onBack = onBack,
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Add,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
                         contentDescription = createLabel,
                         onClick = { showPresetPicker = true },
                     )
