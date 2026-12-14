@@ -62,11 +62,12 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Refresh
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun CommunityCatalogScreen(
@@ -197,7 +198,7 @@ internal fun CommunityCatalogScreen(
                 onBack = onBack,
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Refresh,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                         contentDescription = stringResource(R.string.catalog_i18n_refresh),
                         enabled = !store.loading && !store.refreshing,
                         onClick = store::refresh,
