@@ -84,11 +84,12 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 private class CustomSubagentDraft(
     val originalName: String? = null,
@@ -532,7 +533,7 @@ internal fun SubagentSettingsScreen(
                 onBack = onBack,
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Add,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
                         contentDescription = stringResource(R.string.subagent_settings_create),
                         onClick = {
                             editorError = null
