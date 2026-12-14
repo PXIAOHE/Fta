@@ -30,8 +30,12 @@ internal object MagpieWatchdog {
     private const val GRACE_MS = 180_000L
     // 进程匹配认「-magpie」（安装时把 *magpie* 改写成 *-magpie*）；
     // 停止标记在可配的根目录下，路径每次现取。
-    // 认「-magpie」：旧 eta-magpie 与新 fta-magpie 都算本 App 实例；模块路径没有连字符，不误认
-    private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c -- \"-magpie\""
+    // 只认「-magpie」：旧 eta-magpie 与新 fta-magpie 都算本 App 实例；模块路径没有连字符，不误认
+    // 2026-12-14: 原实现遍历 /proc/* 逐个 readlink exe，在高负载（构建/R8/工具密集）时
+    // 经常跑过 10 秒超时，超时被当成「探测到 0 个」→ 误判网关已死 → 调 Start（App 模式会
+    // 先 stop 再 start）→ 正在流的模型请求被 SIGTERM 掐断，表现为「模型请求频繁中断」。
+    // 改成 pidof（毫秒级），并把「探测失败」与「确实没有进程」区分开。
+    private const val ALIVE_PROBE = "pidof magpie | wc -w"
     private fun stoppedProbe() = "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0"
     private fun exitProbe() = "test -f ${MagpiePaths.root()}/run/.exit_stopped && echo 1 || echo 0"
 
@@ -72,7 +76,10 @@ internal object MagpieWatchdog {
         }
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastAttemptMs.get() < GRACE_MS) return
-        if (readInt(ALIVE_PROBE) > 0) return
+        // 探测失败（超时/取不到出口）时返回 null —— 这种情况绝不拉起，
+        // 否则会把「网关正忙」误判成「网关已死」，stop 掉正在处理的请求。
+        val alive = readIntOrNull(ALIVE_PROBE) ?: return
+        if (alive > 0) return
         // 进程没了：拉一次，宽限 180 秒再看
         AndroidAgentLogger.warn("magpie watchdog: App 实例不在运行，尝试拉起")
         MagpieController.control(MagpieController.Action.Start)
@@ -84,6 +91,22 @@ internal object MagpieWatchdog {
         try {
             val result = executor.execute(command, timeoutMillis = 10_000L, maxOutputBytes = 64)
             result.stdout.trim().toIntOrNull() ?: 0
+        } finally {
+            executor.close()
+        }
+    }
+
+    /** 与 [readInt] 的区别：超时/命令失败返回 null（未知），调用方据此选择「不动手」。 */
+    private suspend fun readIntOrNull(command: String): Int? = withContext(Dispatchers.IO) {
+        val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+        try {
+            val result = executor.execute(command, timeoutMillis = 20_000L, maxOutputBytes = 64)
+            if (result.timedOut || !result.ok) {
+                AndroidAgentLogger.warn("magpie watchdog: probe failed (timeout=${result.timedOut})")
+                null
+            } else {
+                result.stdout.trim().toIntOrNull()
+            }
         } finally {
             executor.close()
         }
