@@ -18,4 +18,12 @@
     <string name="execution_bg_cmd_failed">后台命令执行失败</string>
     <string name="execution_bg_cmd_open_hint">在终端的后台任务中查看状态和日志</string>
     <string name="execution_bg_cmd_exit_code">退出码 %1$d</string>
+    <plurals name="execution_title_tasks">
+        <item quantity="one">%1$d 个任务进行中</item>
+        <item quantity="other">%1$d 个任务进行中</item>
+    </plurals>
+    <plurals name="execution_bg_cmd_running">
+        <item quantity="one">%1$d 个后台命令运行中</item>
+        <item quantity="other">%1$d 个后台命令运行中</item>
+    </plurals>
 </resources>
