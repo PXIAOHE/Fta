@@ -125,19 +125,30 @@ internal class AgentRunController {
         if (cancelled) throw AgentRunCancelledException()
     }
 
+    /** 正在等退避的线程把它挂出来，网络恢复时直接放行。 */
+    @Volatile private var retryDelayLatch: CountDownLatch? = null
+
     fun awaitRetryDelay(delayMs: Long) {
         throwIfCancelled()
-        val cancelledLatch = CountDownLatch(1)
-        val binding = register { cancelledLatch.countDown() }
+        val latch = CountDownLatch(1)
+        retryDelayLatch = latch
+        val binding = register { latch.countDown() }
         try {
-            cancelledLatch.await(delayMs, TimeUnit.MILLISECONDS)
+            // 取消或网络恢复都会 countDown：网络一回来就不必再等满退避时间
+            latch.await(delayMs, TimeUnit.MILLISECONDS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             throw AgentRunCancelledException()
         } finally {
             binding.close()
+            retryDelayLatch = null
         }
         throwIfCancelled()
+    }
+
+    /** 网络已恢复（或已切到可用网络）：立即结束当前退避，让重试马上发生。 */
+    fun signalNetworkRecovered() {
+        retryDelayLatch?.countDown()
     }
 
     fun register(cancel: () -> Unit): ResourceBinding {

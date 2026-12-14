@@ -14,6 +14,8 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -105,6 +107,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     @Volatile private var lastGuiOwnerRunId: String? = null
     private var displayedRun: RuntimeRunRegistry.Run? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
+    private var networkRecoveryCallback: ConnectivityManager.NetworkCallback? = null
     private var cpuWakeLock: PowerManager.WakeLock? = null
     private var localPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -153,6 +156,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         super.onCreate()
         activeInstance = this
         savedStateRegistryController.performRestore(null)
+        registerNetworkRecovery()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
@@ -211,6 +215,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         localPrefsListener = null
         setKeepScreenOn(false)
         releaseCpuWakeLock()
+        unregisterNetworkRecovery()
         runs.all().forEach { run ->
             run.releaseIncoming()
             run.session.cancel(
@@ -1269,6 +1274,35 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         cpuWakeLock?.let { wakeLock ->
             if (wakeLock.isHeld) runCatching { wakeLock.release() }
         }
+    }
+
+    /**
+     * 网络一恢复或切到可用网络就打断模型重试的退避等待。
+     * 典型场景：WiFi 漫游/断开切到移动数据，SSE 抛 IOException 进 2 秒退避，而网络其实 200 毫秒就恢复了。
+     */
+    private fun registerNetworkRecovery() {
+        if (networkRecoveryCallback != null) return
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                runCatching {
+                    runs.all().forEach { run -> run.session.controller.signalNetworkRecovered() }
+                }
+            }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+            .onSuccess { networkRecoveryCallback = callback }
+            .onFailure {
+                AndroidAgentLogger.warn("network recovery callback failed: ${it::class.java.simpleName}")
+            }
+    }
+
+    private fun unregisterNetworkRecovery() {
+        val callback = networkRecoveryCallback ?: return
+        runCatching {
+            getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
+        }
+        networkRecoveryCallback = null
     }
 
     private fun showOverlay() {
