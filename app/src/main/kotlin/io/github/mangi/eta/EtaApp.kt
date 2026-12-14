@@ -58,6 +58,8 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         // 全量备份还原必须在 Room / DataStore 打开前落地，否则打开的是旧库。
         runCatching { io.github.mangi.eta.data.repository.EtaFullBackupArchive.applyPendingRestore(this) }
         AppStrings.init(this)
+        // 落盘运行日志：logcat 只有 2 MiB 环形缓冲，出事再翻就没了（见 AgentLogFile）
+        io.github.mangi.eta.core.AgentLogFile.init(this)
         CrashReportStore.install(this)
         Prefs.initLocal(this)
         if (!AppProcessPolicy.shouldInitializeFullRuntime(Application.getProcessName(), packageName)) {
