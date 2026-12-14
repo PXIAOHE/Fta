@@ -32,6 +32,15 @@ internal object AgentToolCatalog {
             KnowledgeTools.appendTo(tools)
             AgentGestureToolCatalog.appendTo(tools)
             AgentTextSystemToolCatalog.appendTo(tools)
+            // 减工具第一批：screen / pointer / element 三个入口替换 13 个旧工具
+            AgentScreenToolCatalog.removeConsolidated(tools)
+            AgentScreenToolCatalog.appendTo(tools)
+            // 减工具第二批：input / clipboard 两个入口替换 4 个旧工具
+            AgentInputToolCatalog.removeConsolidated(tools)
+            AgentInputToolCatalog.appendTo(tools)
+            // 减工具第三批：app / present 两个入口替换 6 个旧工具
+            AgentAppToolCatalog.removeConsolidated(tools)
+            AgentAppToolCatalog.appendTo(tools)
             AgentDeviceToolCatalog.appendTo(
                 tools,
                 directTools = deviceDirectTools,

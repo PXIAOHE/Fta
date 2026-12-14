@@ -95,6 +95,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Reply
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.animation.core.updateTransition
 
 /**
  * 用户手动终端：块式输出（命令、输出、退出码），给人用；与 AI 工具调用的任务模型分开。
@@ -217,33 +219,43 @@ private fun BlockList(
     blocks: List<TerminalBlockUi>,
     onReinput: (String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    val atBottom by remember {
-        derivedStateOf {
-            val layoutInfo = listState.layoutInfo
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
-            lastVisible >= layoutInfo.totalItemsCount - 1
-        }
-    }
-    // 输出增长只在用户本来就停留在底部时跟随，向上翻历史不被打断。
-    LaunchedEffect(blocks.size, blocks.lastOrNull()?.output?.length) {
-        if (atBottom && blocks.isNotEmpty()) {
-            listState.scrollToItem(blocks.lastIndex)
-        }
-    }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        items(items = blocks, key = { it.id }) { block ->
-            if (block.isSystem) {
-                SystemBlock(block)
-            } else {
-                CommandBlock(block = block, onReinput = onReinput)
+    // e51adc1c：贴底自动跟随、上翻锁定、回底按钮（与 ConsoleScreen 同一套状态机）
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = blocks.lastIndex.coerceAtLeast(0),
+    )
+    val autoFollow = rememberTerminalAutoFollow(
+        listState = listState,
+        contentKey = blocks.size to (blocks.lastOrNull()?.output?.length ?: 0),
+    )
+    val scrollButtonTransition = updateTransition(
+        targetState = autoFollow.showScrollToBottom,
+        label = "blockListScrollToBottom",
+    )
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(autoFollow.nestedScrollConnection),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(items = blocks, key = { it.id }) { block ->
+                if (block.isSystem) {
+                    SystemBlock(block)
+                } else {
+                    CommandBlock(block = block, onReinput = onReinput)
+                }
             }
         }
+        TerminalScrollToBottomButton(
+            transition = scrollButtonTransition,
+            backdrop = null,
+            onClick = { autoFollow.scrollToBottom(animate = true) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 16.dp),
+        )
     }
 }
 

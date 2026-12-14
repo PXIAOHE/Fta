@@ -290,11 +290,14 @@ internal object Prefs {
 
     /** 将运行时工具名映射为工具列表中的主开关标识，确保同一能力的不同动作变体受同一开关约束。 */
     fun canonicalToolSwitchId(toolName: String): String = when (toolName) {
-        "tap" -> "tap_area"
-        "long_press_element" -> "long_press"
-        "scroll_element" -> "scroll"
-        "input_text", "replace_text", "clear_text", "paste_text" -> "type_text"
-        "wait", "wait_for_package" -> "wait_for_text"
+        // 减工具聚合入口：旧工具名归到新入口的主开关，历史禁用项继续生效
+        "observe_screen", "wait_for_text", "wait_for_package", "wait" -> "screen"
+        "tap", "tap_area", "long_press", "swipe", "scroll" -> "pointer"
+        "tap_element", "long_press_element", "scroll_element" -> "element"
+        "type_text", "input_text", "replace_text", "clear_text", "paste_text", "press_key" -> "input"
+        "get_clipboard", "set_clipboard" -> "clipboard"
+        "launch_app", "search_apps", "open_uri", "open_system_panel" -> "app"
+        "present_to_user", "release_gui" -> "present"
         "browser_read", "browser_interact", "browser_screenshot" -> "browser_use"
         "search_coloros_notes" -> "search_notes"
         "search_coloros_memories" -> "search_system_memories"

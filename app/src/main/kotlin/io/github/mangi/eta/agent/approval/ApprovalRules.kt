@@ -18,7 +18,7 @@ internal object ApprovalRules {
         "get_current_context", "device_status", "network_info", "search_apps",
         "observe_screen", "get_display_state", "get_sound_state", "get_device_state",
         "get_flashlight", "get_hotspot", "inspect_app", "stat_file", "get_page_info",
-        "list_directory", "glob_files", "grep_files", "skills_list", "skills_read",
+        "list_directory", "glob_files", "grep_files", "skills_list", "skills_read", "skills_search",
         "skills_list_curated", "tasks_list", "list_calendars", "read_calendar_event",
         "list_alarms", "list_active_timers", "get_readable", "find_elements", "get_text",
         "memory_get", "character_memory_get",
@@ -74,37 +74,66 @@ internal object ApprovalRules {
     )
 
     fun assess(toolName: String, argumentsJson: String): ApprovalAssessment {
-        redLine(toolName, argumentsJson)?.let { reason ->
+        // 聚合入口先按 action 解析成「等效的旧工具名」，再走原有分档：
+        // 既不会整组掉进默认 SENSITIVE_WRITE，也不能借某个只读 action 混过审批。
+        val effective = resolveConsolidated(toolName, argumentsJson)
+        redLine(effective, argumentsJson)?.let { reason ->
             return ApprovalAssessment(ApprovalRisk.DESTRUCTIVE, reason, redLine = reason)
         }
         return when {
-            toolName == "connector_list" ->
+            effective == "connector_list" ->
                 ApprovalAssessment(ApprovalRisk.SAFE, "只读列出连接器")
-            toolName == "connector_install" ->
+            effective == "connector_install" ->
                 ApprovalAssessment(ApprovalRisk.SENSITIVE_WRITE, "安装外部 API 连接器")
-            toolName == "kb_ingest" ->
+            effective == "kb_ingest" ->
                 ApprovalAssessment(ApprovalRisk.SAFE, "写入本地知识库")
-            toolName == "kb_search" || toolName == "kb_list" ->
+            effective == "kb_search" || effective == "kb_list" ->
                 ApprovalAssessment(ApprovalRisk.SAFE, "检索本地知识库")
-            toolName == "connector_call" ->
+            effective == "connector_call" ->
                 ApprovalAssessment(ApprovalRisk.CREDENTIAL, "调用外部 API（可能携带凭据）")
-            toolName.startsWith("mcp_") ->
+            effective.startsWith("mcp_") ->
                 ApprovalAssessment(ApprovalRisk.CREDENTIAL, "调用外部 MCP 服务")
-            toolName in credentialTools ->
+            effective in credentialTools ->
                 ApprovalAssessment(ApprovalRisk.CREDENTIAL, "读取凭据或系统设置")
             // 追加目标预算等于放开 agent 的自主运行额度，必须用户点头；其余 goal_manage 操作放行。
-            toolName == "goal_manage" && argumentsJson.contains("round_budget") ->
+            effective == "goal_manage" && argumentsJson.contains("round_budget") ->
                 ApprovalAssessment(ApprovalRisk.SENSITIVE_WRITE, "追加目标轮次预算")
-            toolName in safeTools ->
+            effective in safeTools ->
                 ApprovalAssessment(ApprovalRisk.SAFE, "只读查询")
-            toolName in sensitiveReadTools ->
+            effective in sensitiveReadTools ->
                 ApprovalAssessment(ApprovalRisk.SENSITIVE_READ, "读取个人数据")
-            toolName in destructiveTools ->
+            effective in destructiveTools ->
                 ApprovalAssessment(ApprovalRisk.DESTRUCTIVE, "会删除或中断数据")
-            toolName in systemTools ->
+            effective in systemTools ->
                 ApprovalAssessment(ApprovalRisk.SYSTEM, "系统级操作")
             else ->
                 ApprovalAssessment(ApprovalRisk.SENSITIVE_WRITE, "会改变设备状态")
+        }
+    }
+
+    /**
+     * 聚合入口 → 等效旧工具名。未知名字原样返回。
+     * GUI 组（screen/pointer/element/input/app/clipboard/present）先放好映射，
+     * 目录合并前名字不会命中，属于「先铺地基」。
+     */
+    private fun resolveConsolidated(name: String, argumentsJson: String): String {
+        val action = runCatching { org.json.JSONObject(argumentsJson).optString("action") }
+            .getOrDefault("")
+        return when (name) {
+            "skills_search" -> "skills_list"
+            "skills_inspect" -> if (action == "install") "skills_install_from_github" else "skills_read"
+            "screen" -> "observe_screen"
+            "pointer", "element" -> "tap_element"
+            "input" -> if (action == "key") "press_key" else "type_text"
+            "app" -> when (action) {
+                "search" -> "search_apps"
+                "uri" -> "open_uri"
+                "panel" -> "open_system_panel"
+                else -> "launch_app"
+            }
+            "clipboard" -> if (action == "set") "set_clipboard" else "get_clipboard"
+            "present" -> if (action == "release") "release_gui" else "present_to_user"
+            else -> name
         }
     }
 

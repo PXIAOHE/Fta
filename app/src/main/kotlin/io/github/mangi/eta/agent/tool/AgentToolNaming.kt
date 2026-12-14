@@ -57,6 +57,13 @@ internal object AgentToolNaming {
         "lingscreen_open_app" to "屏幕与界面|启动应用（灵屏自动化）",
         "open_uri" to "屏幕与界面|把链接交给其他应用",
         "observe_screen" to "屏幕与界面|观察屏幕",
+        "screen" to "屏幕与界面|看屏幕或等界面",
+        "pointer" to "屏幕与界面|点击滑动",
+        "element" to "屏幕与界面|按元素操作",
+        "input" to "屏幕与界面|输入文字或按键",
+        "clipboard" to "屏幕与界面|读写剪贴板",
+        "app" to "屏幕与界面|应用启动与链接",
+        "present" to "屏幕与界面|投屏与释放",
         "tap" to "屏幕与界面|按坐标点击",
         "tap_area" to "屏幕与界面|点击区域",
         "tap_element" to "屏幕与界面|点击元素",
@@ -155,6 +162,8 @@ internal object AgentToolNaming {
         "character_memory_write" to "记忆与人格|写角色记忆",
 
         // 技能与扩展
+        "skills_search" to "技能与扩展|列已装技能",
+        "skills_inspect" to "技能与扩展|列已装技能",
         "skills_list" to "技能与扩展|列已装技能",
         "skills_read" to "技能与扩展|读技能说明",
         "skills_read_resource" to "技能与扩展|读技能附带文件",

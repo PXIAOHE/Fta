@@ -43,6 +43,15 @@ internal object AgentToolRequirements {
             "character_memory_get", "character_memory_write",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
             "skills_inspect_github", "skills_install_from_github",
+            // 收口后的两个入口：不依赖无障碍/root，漏注册会直接 Runtime 失败
+            // （Missing tool requirements: skills_search）
+            "skills_search", "skills_inspect",
+            // GUI 聚合入口：screen 只读；pointer/element 需要无障碍（下面另有登记）
+            "screen", "pointer", "element",
+            // 第二批：input / clipboard（漏注册会 Missing tool requirements）
+            "input", "clipboard",
+            // 第三批：app / present
+            "app", "present",
             "generate_image", "update_task_list", "goal_manage", "plan_manage",
             "connector_install", "connector_list", "connector_call",
             "kb_ingest", "kb_search", "kb_list",
@@ -73,18 +82,18 @@ internal object AgentToolRequirements {
         }
         put("search_calendar_events", LocalToolRequirement(RootRequirement.PARTIAL, systemAccess = ToolSystemAccess.CALENDAR_READ))
         listOf(
-            "observe_screen", "tap", "tap_area", "tap_element", "long_press",
+            "observe_screen", "screen", "pointer", "element", "input", "app", "tap", "tap_area", "tap_element", "long_press",
             "long_press_element", "swipe", "scroll", "scroll_element", "type_text", "input_text",
             "replace_text", "clear_text", "paste_text", "press_key", "open_system_panel",
             "wait_for_text", "wait_for_package",
         ).forEach { name -> put(name, getValue(name).copy(accessibility = true)) }
         listOf(
-            "observe_screen", "launch_app", "present_to_user", "open_uri", "open_system_panel",
+            "observe_screen", "screen", "pointer", "element", "input", "clipboard", "app", "present", "launch_app", "present_to_user", "open_uri", "open_system_panel",
             "wait", "wait_for_text", "wait_for_package", "set_clipboard", "get_clipboard",
         ).forEach { name -> put(name, getValue(name).copy(gui = true)) }
         listOf(
             "tap", "tap_area", "tap_element", "long_press", "long_press_element", "swipe",
-            "scroll", "scroll_element", "type_text", "input_text", "replace_text", "clear_text",
+            "scroll", "scroll_element", "pointer", "element", "input", "type_text", "input_text", "replace_text", "clear_text",
             "paste_text", "press_key",
         ).forEach { name -> put(name, getValue(name).copy(gui = true, freshObservation = true)) }
         mapOf(
@@ -125,6 +134,8 @@ internal object AgentToolRequirements {
         if (rootRequirement(name) == RootRequirement.REQUIRED) return true
         return when (name) {
             "press_key" -> arguments.optString("button").equals("PASTE", ignoreCase = true)
+            "input" -> arguments.optString("action", "text") == "key" &&
+                arguments.optString("button").equals("PASTE", ignoreCase = true)
             else -> false
         }
     }
@@ -159,7 +170,7 @@ internal object AgentToolRequirements {
                         if (!value.equals("PASTE", ignoreCase = true)) allowed.put(value)
                     }
                 })
-                button.put("description", "无障碍支持的系统按键；输入文本请使用 type_text。")
+                button.put("description", "无障碍支持的系统按键；输入文本请使用 input（action=text）。")
             }
             "search_personal_orders" -> function.put("description",
                 "从用户已授权保存的通知历史检索外卖、购物、快递、票券和出行订单。")

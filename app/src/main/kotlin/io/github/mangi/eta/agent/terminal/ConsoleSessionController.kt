@@ -116,10 +116,18 @@ internal class ConsoleSessionController(
             }
             // 落到环境默认工作目录；clear 清掉这条引导命令本身的回显。
             // 用户工具的安装器常把 PATH 写进 profile；控制台 shell 不是 login shell，这里显式补齐。
+            // 上游 a37445a0：Debian 的 /etc/profile 会重置 PATH，bash 会话再按 profile → bashrc 补一遍；
+            // 并把这条引导命令从历史里删掉，避免刚打开控制台按上箭头调出引导语句。
             val defaultCwd = if (environment.isLinux) "/workspace" else TerminalRuntime.workspace(identity)
             val bootstrap = "mkdir -p ${shellQuote(defaultCwd)}; " +
                 "[ -f /etc/profile ] && . /etc/profile; " +
                 "[ -f \"\$HOME/.profile\" ] && . \"\$HOME/.profile\"; " +
+                "if [ -n \"\${BASH_VERSION:-}\" ]; then " +
+                "[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc; " +
+                "[ -f \"\$HOME/.bashrc\" ] && . \"\$HOME/.bashrc\"; " +
+                "case \"\$(HISTTIMEFORMAT= history 1 2>/dev/null)\" in *'/etc/profile'*'clear') " +
+                "history -d -1 2>/dev/null || history -d \$((HISTCMD-1)) 2>/dev/null;; esac; " +
+                "fi; " +
                 "cd ${shellQuote(defaultCwd)} && clear\n"
             runCatching {
                 process.outputStream.write(PtyInputFrames.data(bootstrap.toByteArray(Charsets.UTF_8)))

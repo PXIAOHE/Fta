@@ -55,6 +55,13 @@ internal fun toolDisplayName(resources: Resources, name: String): String {
 
 @StringRes
 internal fun toolDisplayNameResource(name: String): Int? = when (name) {
+    "screen" -> R.string.tool_observe_screen
+    "pointer" -> R.string.tool_tap_element
+    "element" -> R.string.tool_tap_element
+    "input" -> R.string.tool_ui_enter_text_ae47ab
+    "clipboard" -> R.string.tool_set_clipboard
+    "app" -> R.string.tool_launch_app
+    "present" -> R.string.tool_present_to_user
     "observe_screen" -> R.string.tool_observe_screen
     "release_gui" -> R.string.tool_release_gui
     "present_to_user" -> R.string.tool_present_to_user

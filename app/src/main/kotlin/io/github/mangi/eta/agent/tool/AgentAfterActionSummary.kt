@@ -33,7 +33,7 @@ internal object AgentAfterActionSummary {
                 ScreenObservationMetadata.uiTreeNote(status, observation.image != null)
             }
         } else if (changed) {
-            "以上为动作后的新界面，可直接用该 observation_id 继续操作；需要更多节点或截图时再调用 observe_screen"
+            "以上为动作后的新界面，可直接用该 observation_id 继续操作；需要更多节点或截图时再调用 screen"
         } else {
             "界面没有可见变化，动作可能未生效；请换目标或方式，不要原样重复"
         }

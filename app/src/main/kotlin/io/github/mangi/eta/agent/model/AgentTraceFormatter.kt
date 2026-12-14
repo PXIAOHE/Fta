@@ -92,6 +92,18 @@ internal class AgentTraceFormatter {
             "wait_for_text" -> AppStrings.get(R.string.trace_arg_wait_for_text, "等待文本出现")
             "wait_for_package" -> AppStrings.get(R.string.trace_arg_wait_for_package, "等待应用就绪")
             "open_system_panel" -> AppStrings.get(R.string.trace_arg_open_system_panel, "打开系统面板")
+            "screen" -> "查看屏幕"
+            "pointer" -> "屏幕点击滑动"
+            "element" -> "按元素操作"
+            "input" -> if (toolAction(toolCall.argumentsJson, "text") == "key") "按系统按键" else "输入文字"
+            "clipboard" -> if (toolAction(toolCall.argumentsJson, "get") == "set") "写剪贴板" else "读剪贴板"
+            "app" -> when (toolAction(toolCall.argumentsJson, "launch")) {
+                "search" -> "搜索应用"
+                "uri" -> "打开链接"
+                "panel" -> "打开系统面板"
+                else -> "启动应用"
+            }
+            "present" -> if (toolAction(toolCall.argumentsJson, "show") == "release") "释放操作权" else "投屏给用户"
             "read_image" -> AppStrings.get(R.string.trace_arg_read_image, "查看图片")
             ImageGenToolCatalog.TOOL_NAME -> summarizeImageGenArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
@@ -101,6 +113,8 @@ internal class AgentTraceFormatter {
             "memory_get", "character_memory_get", "memory_write", "character_memory_write" ->
                 AgentPersonalResultFormatter.summarizeArguments(toolCall.name, toolCall.argumentsJson)
                     ?: AppStrings.get(R.string.trace_arg_memory_fallback, "记忆")
+            "skills_search" -> AppStrings.get(R.string.trace_arg_skills_list, "查找技能")
+            "skills_inspect" -> AppStrings.get(R.string.trace_arg_skills_read, "查看技能")
             "skills_list" -> AppStrings.get(R.string.trace_arg_skills_list, "查看技能列表")
             "skills_read" -> AppStrings.get(R.string.trace_arg_skills_read, "读取技能")
             "skills_read_resource" -> AppStrings.get(R.string.trace_arg_skills_read_resource, "读取技能资源")
@@ -1119,4 +1133,11 @@ internal class AgentTraceFormatter {
             "app_state_control" to LocalizedLabel(R.string.trace_act_app_state_control, "管理应用状态"),
         )
     }
+
+    /** 读聚合入口的 action（缺省或解析失败时用 fallback）。 */
+    private fun toolAction(argumentsJson: String, fallback: String): String =
+        runCatching { org.json.JSONObject(argumentsJson.ifBlank { "{}" }).optString("action", fallback) }
+            .getOrDefault(fallback)
+            .ifBlank { fallback }
+
 }

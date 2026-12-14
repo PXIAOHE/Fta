@@ -20,6 +20,8 @@ internal data class PendingSkillConflictCapability(
 
 internal object PendingSkillConflictCapabilityParser {
     private const val INSTALL_TOOL_NAME = "skills_install_from_github"
+    /** 收口后的入口：skills_inspect + action=install。 */
+    private const val INSPECT_TOOL_NAME = "skills_inspect"
     private val commitShaPattern = Regex("^[0-9a-fA-F]{40,64}$")
 
     /**
@@ -39,7 +41,10 @@ internal object PendingSkillConflictCapabilityParser {
         history.subList(latestUserIndex + 1, history.size).forEach { message ->
             when (message.role) {
                 "assistant" -> parseToolCalls(message.toolCallsJson).forEach { call ->
-                    if (call.name == INSTALL_TOOL_NAME) {
+                    // ToolCallIdentity 只带 name/id（无 arguments），所以这里按名字放宽：
+                    // skills_inspect 的 read/resource 也会被当作"最近一次技能调用"，
+                    // 代价只是冲突回放时可能少定位一次，不会误复活更早的冲突。
+                    if (call.name == INSTALL_TOOL_NAME || call.name == INSPECT_TOOL_NAME) {
                         // 新调用尚无结果时也不能复活更早的冲突。
                         latestInstallCallId = call.id
                         latestInstallResult = null
@@ -62,7 +67,7 @@ internal object PendingSkillConflictCapabilityParser {
                     if (
                         callId.isNotBlank() &&
                         callId !in ambiguousCallIds &&
-                        toolNamesByCallId[callId] == INSTALL_TOOL_NAME &&
+                        toolNamesByCallId[callId] in setOf(INSTALL_TOOL_NAME, INSPECT_TOOL_NAME) &&
                         callId == latestInstallCallId
                     ) {
                         latestInstallResult = message

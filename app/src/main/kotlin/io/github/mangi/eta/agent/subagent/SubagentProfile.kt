@@ -84,6 +84,14 @@ internal data class SubagentProfile(
         val FORBIDDEN_TOOLS = setOf(
             AgentSubagentToolCatalog.TOOL_NAME,
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME,
+            // 减工具第一批的三个聚合入口：与下面的旧名同权，漏登记等于给 subagent 开后门
+            "screen",
+            "pointer",
+            "element",
+            "input",
+            "clipboard",
+            "app",
+            "present",
             "observe_screen",
             "release_gui",
             "present_to_user",
@@ -171,6 +179,8 @@ internal data class SubagentProfile(
             "memory_get",
             "character_memory_get",
             "skills_list",
+            "skills_search",
+            "skills_inspect",
             "skills_read",
             "skills_read_resource",
         )

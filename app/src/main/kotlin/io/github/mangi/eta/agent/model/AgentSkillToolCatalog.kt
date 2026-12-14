@@ -3,6 +3,18 @@ package io.github.mangi.eta.agent.model
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * 技能工具的「两个入口」版本。
+ *
+ * 原来 6 个同名异构工具（list / read / read_resource / list_curated / inspect_github / install_from_github）
+ * 都作用在同一个对象——技能——上，模型每次要先在 6 个名字里挑一个。收成 2 个：
+ *
+ * - `skills_search`：只是「找」，action=list（已安装）/ curated（公共精选目录）/ github（看仓库里有哪些 SKILL.md）
+ * - `skills_inspect`：拿到 id 之后「读或装」，action=read / resource / install
+ *
+ * 旧名字仍由 [io.github.mangi.eta.agent.tool.AgentLocalTools] 的分发兼容（历史 function_call 回放），
+ * 但不再进工具清单，模型侧可见工具数 -4。
+ */
 internal object AgentSkillToolCatalog {
     fun appendTo(
         tools: JSONArray,
@@ -10,199 +22,114 @@ internal object AgentSkillToolCatalog {
         githubInstall: Boolean = false,
     ) {
         tools
-            .put(
-                AgentToolSchema.function(
-                    name = "skills_list",
-                    description = "List installed skills with their id, name, description, and capabilities. Use when the user asks what skills are available or whether a certain type of skill is installed.",
-                    parameters = JSONObject()
-                        .put("type", "object")
-                        .put(
-                            "properties",
-                            JSONObject()
-                                .put(
-                                    "query",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("description", "Optional keyword to filter by skill id, name, or description.")
-                                )
-                                .put(
-                                    "limit",
-                                    JSONObject()
-                                        .put("type", "integer")
-                                        .put("description", "Max results to return, 1-200, default 50.")
-                                )
-                        )
-                )
-            )
-            .put(
-                AgentToolSchema.function(
-                    name = "skills_read",
-                    description = "Read the full SKILL.md body of an installed skill by id, name, or path. Use when you know a skill might be relevant but its full body was not injected this turn.",
-                    parameters = JSONObject()
-                        .put("type", "object")
-                        .put(
-                            "properties",
-                            JSONObject()
-                                .put(
-                                    "skillId",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("description", "The skill's id, name, or SKILL.md path. Use skills_list first if unsure.")
-                                )
-                                .put(
-                                    "maxChars",
-                                    JSONObject()
-                                        .put("type", "integer")
-                                        .put("description", "Max characters of body to return, 512-64000, default 16000.")
-                                )
-                        )
-                        .put("required", JSONArray().put("skillId"))
-                )
-            )
-            .put(
-                AgentToolSchema.function(
-                    name = "skills_read_resource",
-                    description = "Read a bounded UTF-8 text resource inside an enabled Skill, such as references/guide.md. The path must be relative to that Skill root; this tool never executes scripts or reads outside the Skill.",
-                    parameters = JSONObject()
-                        .put("type", "object")
-                        .put(
-                            "properties",
-                            JSONObject()
-                                .put(
-                                    "skillId",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("maxLength", 500)
-                                        .put("description", "Installed Skill id, name, or SKILL.md path."),
-                                )
-                                .put(
-                                    "relativePath",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("maxLength", 1_000)
-                                        .put("description", "Safe path relative to the Skill root, for example references/guide.md."),
-                                )
-                                .put(
-                                    "maxChars",
-                                    JSONObject()
-                                        .put("type", "integer")
-                                        .put("minimum", 512)
-                                        .put("maximum", 64_000)
-                                        .put("description", "Maximum characters returned, default 16000."),
-                                ),
-                        )
-                        .put(
-                            "required",
-                            JSONArray().put("skillId").put("relativePath"),
-                        ),
-                ),
-            )
-        if (githubDiscovery) appendGitHubDiscoveryTools(tools)
-        if (githubInstall) appendGitHubInstallTool(tools)
+            .put(searchTool(includeGitHub = githubDiscovery))
+            .put(inspectTool(allowInstall = githubInstall))
     }
 
-    private fun appendGitHubDiscoveryTools(tools: JSONArray) {
-        tools
+    private fun searchTool(includeGitHub: Boolean): JSONObject {
+        val actions = if (includeGitHub) "list|curated|github" else "list"
+        val properties = JSONObject()
             .put(
-                AgentToolSchema.function(
-                    name = "skills_list_curated",
-                    description = "List installable Skills from the public openai/skills curated catalog. This is read-only. Use the returned commitSha as ref for a subsequent installation so the inspected content cannot change.",
-                    parameters = JSONObject()
-                        .put("type", "object")
-                        .put("properties", JSONObject()),
-                ),
+                "action",
+                JSONObject()
+                    .put("type", "string")
+                    .put("description", "list = installed skills; curated = public openai/skills catalog (read-only, returns commitSha); github = inspect a public repository for directories containing SKILL.md (never installs). Defaults to list.")
+                    .put("enum", JSONArray().apply {
+                        put("list")
+                        if (includeGitHub) {
+                            put("curated")
+                            put("github")
+                        }
+                    }),
             )
             .put(
-                AgentToolSchema.function(
-                    name = "skills_inspect_github",
-                    description = "Inspect a public GitHub repository and list every directory containing SKILL.md. This never installs anything. Use the returned commitSha as ref for installation; if multiple candidates match, ask the user to choose exact paths.",
-                    parameters = JSONObject()
-                        .put("type", "object")
-                        .put(
-                            "properties",
-                            JSONObject()
-                                .put(
-                                    "repository",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("maxLength", 500)
-                                        .put("description", "Public owner/repository or https://github.com/... repository/tree/blob URL."),
-                                )
-                                .put(
-                                    "ref",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("maxLength", 200)
-                                        .put("description", "Optional branch, tag, or commit. Omit to use the repository default branch."),
-                                )
-                                .put(
-                                    "path",
-                                    JSONObject()
-                                        .put("type", "string")
-                                        .put("maxLength", 1_000)
-                                        .put("description", "Optional repository-relative directory used to narrow discovery."),
-                                ),
-                        )
-                        .put("required", JSONArray().put("repository")),
-                ),
+                "query",
+                JSONObject()
+                    .put("type", "string")
+                    .put("description", "list/curated: optional keyword filter by id, name, or description."),
             )
-    }
-
-    private fun appendGitHubInstallTool(tools: JSONArray) {
-        tools.put(
-            AgentToolSchema.function(
-                name = "skills_install_from_github",
-                description = "Install selected Skill directories from a public GitHub repository. Paths must come from skills_inspect_github. If one replaceable user Skill conflicts, retry that exact repository, commitSha, path, and id with replaceExisting=true; built-in Skills can never be overwritten. Installation does not run bundled scripts, and installed Skills become available next turn.",
-                parameters = JSONObject()
-                    .put("type", "object")
-                    .put(
-                        "properties",
-                        JSONObject()
-                            .put(
-                                "repository",
-                                JSONObject()
-                                    .put("type", "string")
-                                    .put("maxLength", 500)
-                                    .put("description", "Public owner/repository or https://github.com/... repository/tree/blob URL."),
-                            )
-                            .put(
-                                "ref",
-                                JSONObject()
-                                    .put("type", "string")
-                                    .put("maxLength", 200)
-                                    .put("description", "Optional branch, tag, or commit. Omit to use the repository default branch."),
-                            )
-                            .put(
-                                "paths",
-                                JSONObject()
-                                    .put("type", "array")
-                                    .put("description", "One or more exact repository-relative Skill root paths returned by inspection.")
-                                    .put(
-                                        "items",
-                                        JSONObject()
-                                            .put("type", "string")
-                                            .put("maxLength", 1_000),
-                                    )
-                                    .put("minItems", 1)
-                                    .put("maxItems", 20)
-                                    .put("uniqueItems", true),
-                            )
-                            .put(
-                                "replaceExisting",
-                                JSONObject()
-                                    .put("type", "boolean")
-                                    .put("description", "Set true only when precisely replaying one replaceable SKILL_CONFLICT. paths must contain one item and ref must use the conflict's commitSha."),
-                            )
-                            .put(
-                                "expectedReplacementId",
-                                JSONObject()
-                                    .put("type", "string")
-                                    .put("maxLength", 500)
-                                    .put("description", "Required when replaceExisting is true. Copy the exact id from the single prior SKILL_CONFLICT result; never infer it."),
-                            ),
-                    )
-                    .put("required", JSONArray().put("repository").put("paths")),
-            ),
+            .put(
+                "limit",
+                JSONObject()
+                    .put("type", "integer")
+                    .put("description", "list: max results, 1-200, default 50."),
+            )
+        if (includeGitHub) {
+            properties
+                .put("repository", stringProperty(500, "github: public owner/repository or https://github.com/... URL. Required for github."))
+                .put("ref", stringProperty(200, "github: optional branch, tag, or commit; omit for the default branch."))
+                .put("path", stringProperty(1_000, "github: optional repository-relative directory to narrow discovery."))
+        }
+        return AgentToolSchema.function(
+            name = "skills_search",
+            description = "Find skills before using them (actions: $actions). list shows installed skills with id/name/description; curated lists installable Skills from the public openai/skills catalog and returns the commitSha to pin; github lists every directory containing SKILL.md in a public repo. Use the returned commitSha as ref for later installation so inspected content cannot change.",
+            parameters = JSONObject()
+                .put("type", "object")
+                .put("properties", properties),
         )
     }
+
+    private fun inspectTool(allowInstall: Boolean): JSONObject {
+        val actions = if (allowInstall) "read|resource|install" else "read|resource"
+        val properties = JSONObject()
+            .put(
+                "action",
+                JSONObject()
+                    .put("type", "string")
+                    .put("description", "read = SKILL.md body; resource = a bounded UTF-8 text resource inside the skill (never executes scripts); install = install selected Skill directories from a public repository. Defaults to read.")
+                    .put("enum", JSONArray().apply {
+                        put("read")
+                        put("resource")
+                        if (allowInstall) put("install")
+                    }),
+            )
+            .put("skillId", stringProperty(500, "read/resource: installed Skill id, name, or SKILL.md path. Use skills_search first if unsure."))
+            .put("relativePath", stringProperty(1_000, "resource: safe path relative to the Skill root, for example references/guide.md."))
+            .put(
+                "maxChars",
+                JSONObject()
+                    .put("type", "integer")
+                    .put("minimum", 512)
+                    .put("maximum", 64_000)
+                    .put("description", "read/resource: maximum characters returned, default 16000."),
+            )
+        if (allowInstall) {
+            properties
+                .put("repository", stringProperty(500, "install: public owner/repository or https://github.com/... URL. Paths must come from skills_search action=github."))
+                .put("ref", stringProperty(200, "install: optional branch, tag, or commit; copy the inspected commitSha to pin."))
+                .put(
+                    "paths",
+                    JSONObject()
+                        .put("type", "array")
+                        .put("description", "install: one or more exact repository-relative Skill root paths returned by inspection.")
+                        .put(
+                            "items",
+                            JSONObject().put("type", "string").put("maxLength", 1_000),
+                        )
+                        .put("minItems", 1)
+                        .put("maxItems", 20)
+                        .put("uniqueItems", true),
+                )
+                .put(
+                    "replaceExisting",
+                    JSONObject()
+                        .put("type", "boolean")
+                        .put("description", "install: true only when precisely replaying one replaceable SKILL_CONFLICT; paths must contain one item and ref must use the conflict's commitSha."),
+                )
+                .put("expectedReplacementId", stringProperty(500, "install: required when replaceExisting is true; copy the exact id from the prior SKILL_CONFLICT, never infer it."))
+        }
+        return AgentToolSchema.function(
+            name = "skills_inspect",
+            description = "Read or install a skill once you know it (actions: $actions). read returns the full SKILL.md body; resource reads a bounded text file inside the skill; install installs selected Skill directories from a public repository (never runs bundled scripts, installed Skills appear next turn, built-in Skills can never be overwritten).",
+            parameters = JSONObject()
+                .put("type", "object")
+                .put("properties", properties),
+        )
+    }
+
+    private fun stringProperty(maxLength: Int, description: String): JSONObject =
+        JSONObject()
+            .put("type", "string")
+            .put("maxLength", maxLength)
+            .put("description", description)
 }

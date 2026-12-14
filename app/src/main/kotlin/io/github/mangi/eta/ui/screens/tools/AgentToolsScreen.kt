@@ -31,6 +31,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -106,7 +107,9 @@ fun AgentToolsScreen(
     val localPrefs = remember { Prefs.localAgentPreferences() }
     var disabledTools by remember { mutableStateOf(Prefs.disabledTools(localPrefs)) }
     var permissionMode by remember { mutableStateOf(ApprovalSettings.mode(context)) }
-    var taskGrant by remember { mutableStateOf(TaskApprovalGrant.isOn()) }
+    // 订阅单一数据源：运行收尾 TaskApprovalGrant.clear() 后勾选态自动复位，
+    // 不再出现「界面显示已勾选、实际仍弹授权」
+    val taskGrant by TaskApprovalGrant.flow.collectAsStateWithLifecycle()
     DisposableEffect(localPrefs) {
         val target = localPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
@@ -238,7 +241,6 @@ fun AgentToolsScreen(
                                     onClick = {
                                         val next = !taskGrant
                                         TaskApprovalGrant.set(next)
-                                        taskGrant = next
                                     },
                                 )
                             }
@@ -329,7 +331,7 @@ fun AgentToolsScreen(
                 scrollBehavior = scrollBehavior,
                 isContentScrolled = isContentScrolled,
                 topBarBottomContent = { backdrop ->
-                    val fallbackBackdrop = rememberLayerBackdrop()
+                    val fallbackBackdrop = rememberLayerBackdrop(onDrawUnderlay = {})
                     GlassSegmentedTabRow(
                         tabs = listOf(
                             stringResource(R.string.capability_current_device),
@@ -436,7 +438,6 @@ fun AgentToolsScreen(
                                             onClick = {
                                                 val next = !taskGrant
                                                 TaskApprovalGrant.set(next)
-                                                taskGrant = next
                                             },
                                         )
                                     }

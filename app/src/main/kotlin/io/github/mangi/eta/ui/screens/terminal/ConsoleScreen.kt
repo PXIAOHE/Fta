@@ -49,6 +49,10 @@ import io.github.mangi.eta.ui.components.EtaMonospace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.core.updateTransition
 
 /** 终端入口：PTY 可用时默认进入交互式控制台，块式终端作为“跑一条命令看结果”的简洁模式。 */
 @Composable
@@ -257,41 +261,51 @@ private fun ConsoleGrid(
         }
 
         val frame = state.frame
-        val listState = rememberLazyListState()
-        val atBottom by remember {
-            derivedStateOf {
-                val layoutInfo = listState.layoutInfo
-                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
-                lastVisible >= layoutInfo.totalItemsCount - 1
-            }
-        }
-        LaunchedEffect(frame) {
-            if (atBottom && frame.lines.isNotEmpty()) {
-                listState.scrollToItem(frame.lines.lastIndex)
-            }
-        }
+        // e51adc1c：自动跟底 + 手动上翻锁定 + 回底按钮，交给 TerminalAutoFollow 统一管理
+        val listState = rememberLazyListState(
+            initialFirstVisibleItemIndex = frame.lines.lastIndex.coerceAtLeast(0),
+        )
+        val autoFollow = rememberTerminalAutoFollow(listState = listState, contentKey = frame)
+        val disconnected = state.exited || state.failMessage != null
+        val scrollButtonTransition = updateTransition(
+            targetState = autoFollow.showScrollToBottom && !disconnected,
+            label = "consoleGridScrollToBottom",
+        )
         val cursorLineIndex = frame.lines.size - frame.screenRows + frame.cursorRow
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = GRID_HORIZONTAL_PADDING),
-        ) {
-            itemsIndexed(
-                items = frame.lines,
-                key = { _, line -> line.id },
-                contentType = { _, _ -> "console-line" },
-            ) { index, line ->
-                val onCursorLine = state.connected && index == cursorLineIndex
-                ConsoleGridLine(
-                    line = line,
-                    cursorCol = if (onCursorLine && frame.cursorVisible) frame.cursorCol else null,
-                    composing = if (onCursorLine) composing else "",
-                    composingCol = frame.cursorCol,
-                    palette = palette,
-                    metrics = metrics,
-                    glyphs = glyphs,
-                )
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(autoFollow.nestedScrollConnection),
+                contentPadding = PaddingValues(horizontal = GRID_HORIZONTAL_PADDING),
+            ) {
+                itemsIndexed(
+                    items = frame.lines,
+                    key = { _, line -> line.id },
+                    contentType = { _, _ -> "console-line" },
+                ) { index, line ->
+                    val onCursorLine = state.connected && index == cursorLineIndex
+                    ConsoleGridLine(
+                        line = line,
+                        cursorCol = if (onCursorLine && frame.cursorVisible) frame.cursorCol else null,
+                        composing = if (onCursorLine) composing else "",
+                        composingCol = frame.cursorCol,
+                        palette = palette,
+                        metrics = metrics,
+                        glyphs = glyphs,
+                    )
+                }
             }
+            // 手动上翻后出现，点一下回到最新输出（e51adc1c）
+            TerminalScrollToBottomButton(
+                transition = scrollButtonTransition,
+                backdrop = null,
+                onClick = { autoFollow.scrollToBottom(animate = true) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
+            )
         }
 
         if (state.exited || state.failMessage != null) {

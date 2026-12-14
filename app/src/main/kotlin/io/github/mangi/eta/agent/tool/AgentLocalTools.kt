@@ -360,6 +360,67 @@ internal class AgentLocalTools(
                     guiControl?.release()
                     textResult(JSONObject().put("ok", true).put("tool", "release_gui").toString())
                 }
+                // 减工具第三批：app / present，内部转调原实现（副作用与旧分支一致）
+                "app" -> when (args.optString("action", "launch")) {
+                    "search" -> textResult(searchApps(args))
+                    "uri" -> {
+                        publishedObservation.set(PublishedObservation())
+                        textResult(openUri(args))
+                    }
+                    "panel" -> {
+                        publishedObservation.set(PublishedObservation())
+                        activeDisplayId = Display.DEFAULT_DISPLAY
+                        textResult(deviceController.openSystemPanel(args.optString("panel")))
+                    }
+                    else -> {
+                        publishedObservation.set(PublishedObservation())
+                        textResult(launchApp(args))
+                    }
+                }
+                "present" -> when (args.optString("action", "show")) {
+                    "release" -> {
+                        publishedObservation.set(PublishedObservation())
+                        guiControl?.release()
+                        textResult(JSONObject().put("ok", true).put("tool", "present").toString())
+                    }
+                    else -> {
+                        publishedObservation.set(PublishedObservation())
+                        textResult(presentToUser(args))
+                    }
+                }
+                // 减工具第二批：input / clipboard，内部转调原实现（旧名保留，供历史回放）
+                "input" -> when (args.optString("action", "text")) {
+                    "key" -> afterAction(deviceController.pressKey(args.optString("button"), currentActiveDisplayId()))
+                    else -> afterAction(typeText(args, "input"))
+                }
+                "clipboard" -> if (args.optString("action", "get") == "set") {
+                    textResult(setClipboard(args))
+                } else {
+                    textResult(getClipboard())
+                }
+                // 减工具第一批：三个聚合入口，内部转调原实现（旧名保留在上面，供历史回放）
+                "screen" -> when (args.optString("action", "observe")) {
+                    "wait_text" -> textResult(waitForText(args))
+                    "wait_package" -> textResult(waitForPackage(args))
+                    "wait" -> textResult(deviceController.waitMs(args.optInt("duration_ms", 1_000)))
+                    else -> observeScreen(args, guiGeneration)
+                }
+                "pointer" -> afterAction(
+                    when (args.optString("action", "tap")) {
+                        "tap_area" -> tapArea(args)
+                        "long_press" -> longPress(args)
+                        "swipe" -> swipe(args)
+                        "scroll" -> deviceController.scroll(args.optString("direction"), args.optString("amount"), currentActiveDisplayId())
+                        else -> tap(args)
+                    }
+                )
+                "element" -> afterAction(
+                    when (args.optString("action", "tap")) {
+                        "long_press" -> longPressElement(args)
+                        "scroll" -> scrollElement(args)
+                        else -> tapElement(args)
+                    }
+                )
                 "tap" -> afterAction(tap(args))
                 "tap_area" -> afterAction(tapArea(args))
                 "tap_element" -> afterAction(tapElement(args))
@@ -402,6 +463,22 @@ internal class AgentLocalTools(
                 "skills_list_curated" -> textResult(skillsListCurated())
                 "skills_inspect_github" -> textResult(skillsInspectGitHub(args))
                 "skills_install_from_github" -> textResult(skillsInstallFromGitHub(args))
+                // 收口后的两个入口（6→2）：参数沿用原字段名，内部转调上面同一批实现。
+                // 旧名字保留在上面，只用于历史 function_call 回放，不再出现在工具清单里。
+                "skills_search" -> textResult(
+                    when (args.optString("action", "list")) {
+                        "curated" -> skillsListCurated()
+                        "github" -> skillsInspectGitHub(args)
+                        else -> skillsList(args)
+                    }
+                )
+                "skills_inspect" -> textResult(
+                    when (args.optString("action", "read")) {
+                        "resource" -> skillsReadResource(args)
+                        "install" -> skillsInstallFromGitHub(args)
+                        else -> skillsRead(args)
+                    }
+                )
                 else -> textResult(
                     errorResult(
                         code = "UNKNOWN_TOOL",
@@ -825,7 +902,7 @@ internal class AgentLocalTools(
      * 指定 index 时先确认节点来自最近一次观察；不指定时作用于当前输入焦点。
      * submit=true 在写入成功后按输入法回车，用于搜索、发送等提交动作。
      */
-    private fun typeText(args: JSONObject): String {
+    private fun typeText(args: JSONObject, toolName: String = "type_text"): String {
         val displayId = currentActiveDisplayId()
         val text = args.requiredText("text")
         val mode = args.optString("mode", "replace").trim().lowercase(Locale.ROOT).ifBlank { "replace" }
@@ -842,7 +919,7 @@ internal class AgentLocalTools(
             else -> return errorResult("INVALID_ARGUMENT", "mode 只能是 replace 或 append")
         }
         val json = runCatching { JSONObject(written) }.getOrNull() ?: return written
-        json.put("tool", "type_text").put("mode", mode)
+        json.put("tool", toolName).put("mode", mode)
         if (!json.optBoolean("ok") || !args.optBoolean("submit")) return json.toString()
         val submitted = runCatching { JSONObject(deviceController.pressKey("ENTER", displayId)) }.getOrNull()
         json.put("submitted", submitted?.optBoolean("ok") == true)

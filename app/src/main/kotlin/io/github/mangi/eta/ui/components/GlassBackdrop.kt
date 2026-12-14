@@ -37,10 +37,9 @@ internal fun rememberGlassBackdrop(
     containerColor: Color = MiuixTheme.colorScheme.surface,
 ): LayerBackdrop? {
     if (!isRuntimeShaderSupported()) return null
-    return rememberLayerBackdrop {
+    return rememberLayerBackdrop(onDrawUnderlay = {
         drawRect(containerColor)
-        drawContent()
-    }
+    })
 }
 
 internal fun Modifier.captureGlassBackdrop(backdrop: LayerBackdrop?): Modifier =

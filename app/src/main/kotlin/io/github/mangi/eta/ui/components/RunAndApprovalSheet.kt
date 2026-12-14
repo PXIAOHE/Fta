@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +55,8 @@ internal fun RunAndApprovalChip(
     var showPanel by remember { mutableStateOf(false) }
     var runMode by remember { mutableStateOf(RunModeSettings.mode(context)) }
     var permissionMode by remember { mutableStateOf(ApprovalSettings.mode(context)) }
-    var taskGrant by remember { mutableStateOf(TaskApprovalGrant.isOn()) }
+    // 订阅单一数据源：运行收尾 clear() 后勾选态自动复位（同 AgentToolsScreen）
+    val taskGrant by TaskApprovalGrant.flow.collectAsStateWithLifecycle()
 
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
@@ -112,7 +114,6 @@ internal fun RunAndApprovalChip(
                 taskGrant = taskGrant,
                 onToggleTaskGrant = { on ->
                     TaskApprovalGrant.set(on)
-                    taskGrant = on
                 },
                 onDismiss = { showPanel = false },
             )

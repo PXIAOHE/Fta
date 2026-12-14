@@ -61,8 +61,9 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 
 internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
-    "observe", "observe_screen" -> Icons.Rounded.DocumentScanner
-    "click", "tap", "tap_element" -> Icons.Rounded.AdsClick
+    "observe", "observe_screen", "screen" -> Icons.Rounded.DocumentScanner
+    "click", "tap", "tap_element", "pointer" -> Icons.Rounded.AdsClick
+    "element" -> Icons.Rounded.TouchApp
     "tap_area" -> Icons.Rounded.MyLocation
     "long_press", "long_press_element" -> Icons.Rounded.TouchApp
     "swipe" -> Icons.Rounded.OpenWith
@@ -74,13 +75,13 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "plan_manage" -> Icons.Rounded.SwapVert
     "connector_install", "connector_list", "connector_call" -> Icons.Rounded.Language
     "kb_ingest", "kb_search", "kb_list" -> Icons.AutoMirrored.Rounded.MenuBook
-    "type_text", "input_text" -> Icons.Rounded.Keyboard
+    "type_text", "input_text", "input" -> Icons.Rounded.Keyboard
     "replace_text" -> Icons.Rounded.FindReplace
     "clear_text" -> Icons.AutoMirrored.Rounded.Backspace
     "wait", "wait_text", "wait_for_text", "wait_for_package" -> Icons.Rounded.Schedule
     "search_apps" -> Icons.Rounded.Search
     "get_current_context" -> Icons.Rounded.Smartphone
-    "open_app", "launch_app" -> Icons.Rounded.Apps
+    "open_app", "launch_app", "app" -> Icons.Rounded.Apps
     "open_uri" -> Icons.AutoMirrored.Rounded.OpenInNew
     "browser_use", "网页浏览", "網頁瀏覽", "Web browsing", "Browse web" -> Icons.Rounded.Language
     "web_search", "web_search_call", "网页搜索", "網頁搜尋", "Web search" -> Icons.Rounded.TravelExplore
@@ -98,10 +99,12 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "memory_get", "memory_write", "character_memory_get", "character_memory_write" ->
         Icons.Rounded.Psychology
     "release_gui" -> Icons.Rounded.Smartphone
-    "present_to_user" -> Icons.AutoMirrored.Rounded.OpenInNew
+    "present_to_user", "present" -> Icons.AutoMirrored.Rounded.OpenInNew
     "press_key" -> Icons.Rounded.KeyboardCommandKey
     "open_system_panel" -> Icons.Rounded.WebAsset
     "read_image" -> Icons.Rounded.Image
+    "skills_search", "skills_read", "skills_read_resource",
+    "skills_inspect", "skills_read", "skills_read_resource",
     "skills_list", "skills_read", "skills_read_resource",
     "skills_list_curated", "skills_inspect_github", "skills_install_from_github",
         -> Icons.Rounded.Extension
