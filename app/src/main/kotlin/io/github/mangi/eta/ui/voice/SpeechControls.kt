@@ -839,7 +839,7 @@ internal fun SpeechPlaybackHost(content: @Composable () -> Unit) {
             context = context,
             scope = scope,
             beforePlayback = { ReadAloudPlaybackService.start(appContext) { created.stop() } },
-            afterPlayback = { ReadAloudPlaybackService.stop(appContext) },
+            afterPlayback = { ReadAloudPlaybackService.stop() },
             interruptOnScreenOff = false,
         )
         created
