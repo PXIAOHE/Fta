@@ -78,11 +78,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Edit
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material.icons.outlined.Edit as OutlinedEdit
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun ScheduledTaskDetailScreen(
@@ -379,7 +380,7 @@ internal fun ScheduledTaskDetailScreen(
                 actions = {
                     if (currentTask != null) {
                         MiuixTopBarActionButton(
-                            icon = MiuixIcons.Glass.Edit,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                             contentDescription = stringResource(R.string.route_scheduled_task_edit),
                             onClick = { onNavigate(AppRoute.ScheduledTaskEditor(taskId = taskId)) },
                         )
