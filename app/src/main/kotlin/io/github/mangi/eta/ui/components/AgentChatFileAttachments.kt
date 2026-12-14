@@ -100,15 +100,16 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Edit
-import top.yukonga.miuix.kmp.icon.glass.File
-import top.yukonga.miuix.kmp.icon.glass.FolderOutline
-import top.yukonga.miuix.kmp.icon.glass.ImageOutline
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Image
 
 internal val ChatInputPopupMargin = 8.dp
 internal val ChatInputActionSize = 40.dp
@@ -298,7 +299,7 @@ internal fun AgentAttachmentPickerButton(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (isCoui) Icons.Rounded.Add else MiuixIcons.Glass.Add,
+                    imageVector = if (isCoui) Icons.Rounded.Add else rememberSymbolVector(MiuixIcons.Symbol.Add),
                     contentDescription = stringResource(R.string.ui_add_attachment_dba9e8),
                     modifier = Modifier.size(ChatInputControlGlyphSize),
                     tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
@@ -323,13 +324,13 @@ internal fun AgentAttachmentPickerButton(
             }
             AppearanceUiStyle.MIUIX -> {
                 val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
-                val optionIcons = remember {
-                    listOf(
-                        MiuixIcons.Glass.ImageOutline,
-                        MiuixIcons.Glass.File,
-                        MiuixIcons.Glass.FolderOutline,
-                        MiuixIcons.Glass.Edit,
-                    )
+                // rememberSymbolVector 是 @Composable，必须先在这里取好，remember 的 block 里不能调
+                val symbolImage = rememberSymbolVector(MiuixIcons.Symbol.Image)
+                val symbolFile = rememberSymbolVector(MiuixIcons.Symbol.File)
+                val symbolFolder = rememberSymbolVector(MiuixIcons.Symbol.Folder)
+                val symbolEdit = rememberSymbolVector(MiuixIcons.Symbol.Edit)
+                val optionIcons = remember(symbolImage, symbolFile, symbolFolder, symbolEdit) {
+                    listOf(symbolImage, symbolFile, symbolFolder, symbolEdit)
                 }
                 EtaTopLayer {
                     GlassTransformPopup(
@@ -342,7 +343,7 @@ internal fun AgentAttachmentPickerButton(
                         onMeasured = { measuredPopupHeightPx = it.height },
                         anchorContent = {
                             Icon(
-                                imageVector = MiuixIcons.Glass.Add,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Add),
                                 contentDescription = null,
                                 modifier = Modifier.size(23.dp),
                                 tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
