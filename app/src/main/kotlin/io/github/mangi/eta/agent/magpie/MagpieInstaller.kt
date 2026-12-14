@@ -361,6 +361,7 @@ internal object MagpieInstaller {
      */
     private fun patchScripts(root: File) {
         patchSelfcheckBun(root)
+        patchServiceBun(root)
         patchBinUpdateState(root)
     }
 
@@ -378,6 +379,24 @@ internal object MagpieInstaller {
         if (oldBun in out) out = out.replace(oldBun, newBun)
         if (oldCache in out) out = out.replace(oldCache, newCache)
         if (out != text) runCatching { file.writeText(out) }
+    }
+
+    /**
+     * magpie.service 里 Bun 的查找同样只认 `data/.cache/magpie/bun/<ver>/magpie-bun`，
+     * 命中不到就不 export MAGPIE_BUN —— magpie 转而去下官方 glibc 版 Bun，Android 上
+     * execve 找不到 /lib/ld-linux-aarch64.so.1，报「this system can't start the Bun
+     * magpie downloaded … no such file or directory」，插件装不上。
+     * 这里补上 runtimes 兜底，和 selfcheck 的补丁保持同一份逻辑。
+     */
+    private fun patchServiceBun(root: File) {
+        val file = File(root, "scripts/magpie.service")
+        val text = runCatching { file.readText() }.getOrNull() ?: return
+        if ("runtimes/bun" in text) return
+        val oldBun = ".cache/magpie/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        val newBun = ".cache/magpie/bun\"/*/magpie-bun " +
+            "\"\$magpie_path/data/.config/magpie/runtimes/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        if (oldBun !in text) return
+        runCatching { file.writeText(text.replace(oldBun, newBun)) }
     }
 
     private fun patchBinUpdateState(root: File) {
