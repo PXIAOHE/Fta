@@ -90,10 +90,11 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Copy
-import top.yukonga.miuix.kmp.icon.glass.Reply
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Reply
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 /**
  * 用户手动终端：块式输出（命令、输出、退出码），给人用；与 AI 工具调用的任务模型分开。
@@ -401,7 +402,7 @@ private fun BlockMenu(
                 ) {
                     GlassPopupItem(
                         text = copyCommandText,
-                        icon = MiuixIcons.Glass.Copy,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
                         onClick = {
                             onDismiss()
                             onCopyCommand()
@@ -409,7 +410,7 @@ private fun BlockMenu(
                     )
                     GlassPopupItem(
                         text = copyOutputText,
-                        icon = MiuixIcons.Glass.Copy,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
                         enabled = hasOutput,
                         onClick = {
                             onDismiss()
@@ -418,7 +419,7 @@ private fun BlockMenu(
                     )
                     GlassPopupItem(
                         text = reinputText,
-                        icon = MiuixIcons.Glass.Reply,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Reply),
                         onClick = {
                             onDismiss()
                             onReinput()
