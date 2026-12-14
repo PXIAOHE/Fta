@@ -136,7 +136,6 @@ import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbarDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Tune
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -144,6 +143,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 private val editableReasoningEfforts = listOf(
     ReasoningEffort.OFF,
@@ -976,7 +977,7 @@ private fun ModelListItem(
             val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
             IconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
-                    imageVector = if (isCoui) Icons.Rounded.Tune else MiuixIcons.Glass.Tune,
+                    imageVector = if (isCoui) Icons.Rounded.Tune else rememberSymbolVector(MiuixIcons.Symbol.Tune),
                     contentDescription = stringResource(R.string.ui_edit_model_parameters_ba4864),
                     modifier = if (isCoui) Modifier else Modifier.size(22.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
