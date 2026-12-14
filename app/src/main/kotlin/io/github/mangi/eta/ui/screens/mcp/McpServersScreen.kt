@@ -1262,7 +1262,7 @@ private fun McpToolSwitchRow(
                             Text(
                                 text = tool.name,
                                 style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.78f),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

@@ -13,10 +13,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -109,7 +115,7 @@ internal fun TurnStatsPill(
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val couiDark = CouiTheme.isDark
     val interactionSource = remember { MutableInteractionSource() }
-    val restingTint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.78f)
+    val restingTint = MiuixTheme.colorScheme.onSurfaceVariantActions
     val activeBg = if (open) {
         MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
     } else {
@@ -418,7 +424,16 @@ internal fun ChatStatsPopoverPopup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val positionProvider = remember(density) { StatsPopoverPositionProvider(density) }
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val positionProvider = remember(density, imeBottomPx) {
+        StatsPopoverPositionProvider(density, imeBottomPx)
+    }
+    // 卡片高度上限：窗口高度减去键盘与安全边距，超出时内部可滚动，避免按钮被裁掉。
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    val maxCardHeight = with(density) {
+        (((windowHeightPx - imeBottomPx) * 0.92f).coerceAtLeast(160f)).toDp()
+    }
+    val scrollState = rememberScrollState()
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val couiDark = CouiTheme.isDark
 
@@ -463,7 +478,10 @@ internal fun ChatStatsPopoverPopup(
         }
 
         Column(
-            modifier = cardModifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = cardModifier
+                .heightIn(max = maxCardHeight)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             content = content,
         )
     }
@@ -621,6 +639,8 @@ private fun StatsOutputRow(
 
 private class StatsPopoverPositionProvider(
     density: Density,
+    /** 软键盘高度：可用底部要减掉它，否则浮层会被键盘盖住。 */
+    private val imeBottomPx: Int = 0,
 ) : PopupPositionProvider {
     private val marginPx = with(density) { 12.dp.roundToPx() }
     private val verticalGapPx = with(density) { 8.dp.roundToPx() }
@@ -640,12 +660,13 @@ private class StatsPopoverPositionProvider(
         }
         val x = preferredX.coerceIn(minX, maxX)
 
+        val usableBottom = (windowSize.height - imeBottomPx - marginPx).coerceAtLeast(marginPx)
         val aboveY = anchorBounds.top - popupContentSize.height - verticalGapPx
         val belowY = anchorBounds.bottom + verticalGapPx
-        val y = if (aboveY >= marginPx || belowY + popupContentSize.height > windowSize.height - marginPx) {
+        val y = if (aboveY >= marginPx || belowY + popupContentSize.height > usableBottom) {
             aboveY.coerceAtLeast(marginPx)
         } else {
-            belowY.coerceAtMost((windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx))
+            belowY.coerceAtMost((usableBottom - popupContentSize.height).coerceAtLeast(marginPx))
         }
         return IntOffset(x, y)
     }

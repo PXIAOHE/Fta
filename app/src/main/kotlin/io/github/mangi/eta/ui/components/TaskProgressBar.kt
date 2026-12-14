@@ -271,7 +271,7 @@ private fun TaskRow(task: AgentTaskItem) {
                 Text(
                     text = note,
                     style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-                    color = colors.onSurfaceVariantSummary.copy(alpha = 0.8f),
+                    color = colors.onSurfaceVariantActions,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

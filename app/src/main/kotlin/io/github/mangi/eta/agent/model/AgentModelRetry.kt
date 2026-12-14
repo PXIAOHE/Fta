@@ -54,7 +54,12 @@ internal class AgentModelRetry(
                     )
                 }
                 retries += 1
-                val delayMs = BASE_DELAY_MS shl (retries - 1)
+                // 传输类（断连/超时/半截流）多数是网络切换，几百毫秒就能恢复：短退避、快重试。
+                // HTTP 类（429/5xx）是服务端压力，退避要长，避免把限流放大。
+                val transport = classified.code in TRANSPORT_RETRY_CODES
+                val baseDelay = if (transport) TRANSPORT_BASE_DELAY_MS else BASE_DELAY_MS
+                val capDelay = if (transport) TRANSPORT_MAX_DELAY_MS else MAX_DELAY_MS
+                val delayMs = minOf(baseDelay shl (retries - 1), capDelay)
                 onEvent(AgentEvent.ModelRetryScheduled(round, retries, MAX_RETRIES, delayMs.toInt(), classified.code))
                 waitBeforeRetry(controller, delayMs)
                 controller.throwIfCancelled()
@@ -66,7 +71,15 @@ internal class AgentModelRetry(
     }
 
     companion object {
-        private const val MAX_RETRIES = 5
+        private const val MAX_RETRIES = 8
         private const val BASE_DELAY_MS = 2_000L
+        private const val MAX_DELAY_MS = 60_000L
+        private const val TRANSPORT_BASE_DELAY_MS = 500L
+        private const val TRANSPORT_MAX_DELAY_MS = 15_000L
+        private val TRANSPORT_RETRY_CODES = setOf(
+            "MODEL_CONNECTION_FAILED",
+            "MODEL_TIMEOUT",
+            "STREAM_INCOMPLETE",
+        )
     }
 }

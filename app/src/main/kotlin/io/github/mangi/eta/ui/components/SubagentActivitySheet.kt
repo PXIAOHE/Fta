@@ -335,7 +335,7 @@ private fun SubagentInspectorContent(
                             if (snapshot.resumed) R.string.subagent_prompt_resumed_label else R.string.subagent_prompt_label,
                         ),
                         style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                         modifier = Modifier.weight(1f),
                     )
                     ExpandChevron(
@@ -451,7 +451,7 @@ private fun SubagentInspectorContent(
                         if (running) R.string.subagent_output_streaming_label else R.string.subagent_output_summary_label,
                     ),
                     style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )
                 SelectionContainer {
                     Text(

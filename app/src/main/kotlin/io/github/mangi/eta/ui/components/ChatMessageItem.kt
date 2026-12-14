@@ -1799,7 +1799,7 @@ private fun RunTraceRow(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
             modifier = Modifier.size(14.dp),
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
         )
     }
 }

@@ -173,7 +173,12 @@ internal class DeviceStateMutations(
         private val ROTATION_LOG_KEYS = setOf("accelerometer_rotation", "user_rotation")
 
         internal fun bluetoothState(output: String): Boolean? =
-            when (Regex("(?m)^\\s*state:\\s*(ON|OFF|10|12)\\s*$").find(output)?.groupValues?.get(1)) {
+            // Android 17 起 dumpsys bluetooth_manager 输出是 `  State:         OFF`（首字母大写），
+            // 旧正则只认小写 state: 且大小写敏感，结果恒为 null（蓝牙状态读不到）。
+            when (
+                Regex("(?im)^\\s*state:\\s*(ON|OFF|10|12)\\s*$")
+                    .find(output)?.groupValues?.get(1)?.uppercase()
+            ) {
                 "ON", "12" -> true
                 "OFF", "10" -> false
                 else -> null
