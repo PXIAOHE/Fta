@@ -124,7 +124,6 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterials
@@ -142,6 +141,8 @@ import androidx.compose.material.icons.rounded.Reply
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 private val SendButtonVisualSize = ChatInputControlVisualSize
 private val SendIconSize = ChatInputControlGlyphSize
@@ -610,7 +611,7 @@ internal fun AgentChatInputBar(
                                 minHeight = ChatInputControlHitSize,
                             ) {
                                 Icon(
-                                    imageVector = if (isCoui) Icons.Rounded.Close else MiuixIcons.Glass.Close,
+                                    imageVector = if (isCoui) Icons.Rounded.Close else rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                     contentDescription = stringResource(R.string.ui_cancel_edit_c698df),
                                     modifier = Modifier.size(ChatInputControlGlyphSize),
                                     tint = MiuixTheme.colorScheme.onSurface,
