@@ -88,12 +88,6 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.NewMessage
-import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.SecurityStatus
-import top.yukonga.miuix.kmp.icon.glass.SettingsFill
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
@@ -111,6 +105,12 @@ import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiBackdrop
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 
 internal object ConversationPanelMetrics {
     val PaneHorizontalPadding = 16.dp
@@ -696,7 +696,7 @@ internal fun ConversationPaneBottomDock(
                                             ),
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = MiuixIcons.Glass.Search,
+                                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Search),
                                                 contentDescription = null,
                                                 modifier = Modifier
                                                     .padding(start = 14.dp, end = 8.dp)
@@ -720,7 +720,7 @@ internal fun ConversationPaneBottomDock(
                                                     contentAlignment = Alignment.Center,
                                                 ) {
                                                     Icon(
-                                                        imageVector = MiuixIcons.Basic.SearchCleanup,
+                                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.SearchBoxClear),
                                                         contentDescription = null,
                                                         modifier = Modifier.size(18.dp),
                                                         tint = miuixColors.onSurfaceVariantActions,
@@ -738,7 +738,7 @@ internal fun ConversationPaneBottomDock(
                                             size = ConversationPanelMetrics.DockButtonSize,
                                         ) {
                                             Icon(
-                                                imageVector = MiuixIcons.Glass.Close,
+                                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                                 contentDescription = cancelText,
                                                 modifier = Modifier.size(24.dp),
                                                 tint = miuixColors.onSurface,
@@ -843,8 +843,8 @@ private fun PaneDockActionButtons(
     onOpenSettings: () -> Unit,
 ) {
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val permissionsIcon = if (isCoui) ConversationPaneIcons.Permissions else MiuixIcons.Glass.SecurityStatus
-    val settingsIcon = if (isCoui) ConversationPaneIcons.Settings else MiuixIcons.Glass.SettingsFill
+    val permissionsIcon = if (isCoui) ConversationPaneIcons.Permissions else rememberSymbolVector(MiuixIcons.Symbol.SecurityStatus)
+    val settingsIcon = if (isCoui) ConversationPaneIcons.Settings else rememberSymbolVector(MiuixIcons.Symbol.Settings)
     Row(verticalAlignment = Alignment.CenterVertically) {
         PaneDockCircleButton(
             icon = permissionsIcon,
