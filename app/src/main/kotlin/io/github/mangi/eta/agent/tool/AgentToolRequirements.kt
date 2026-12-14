@@ -98,8 +98,10 @@ internal object AgentToolRequirements {
         // 合并入口不能一刀切标 colorOs —— 否则在小米等非 ColorOS 机上整个 alarm 消失，
         // 连本来可用的"定个闹钟"都没了。这里只要求 root，ColorOS 限制下沉到调用时判定。
         put("alarm", LocalToolRequirement(RootRequirement.REQUIRED))
-        // note 组（create/read/delete）确实全部依赖 ColorOS 便签，保持严格标记。
-        put("note", LocalToolRequirement(RootRequirement.REQUIRED, colorOs = true))
+        // note 组同样不能一刀切：search 走 NativePersonalQueries（内容提供者，不依赖 ColorOS），
+        // 只有 read/create/delete 走 NoteOperations（ColorOS 便签）。整组标 colorOs 会让小米机上
+        // 连"查便签"都消失。ColorOS 缺失时由 NoteOperations 自身返回业务错误。
+        put("note", LocalToolRequirement(RootRequirement.REQUIRED))
         listOf(
             "observe_screen", "screen", "pointer", "element", "input", "app", "tap", "tap_area", "tap_element", "long_press",
             "long_press_element", "swipe", "scroll", "scroll_element", "type_text", "input_text",
