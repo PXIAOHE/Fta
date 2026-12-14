@@ -157,6 +157,8 @@ internal object MagpieController {
 
     /** 执行启停或维护动作；动作固定，不接受调用方传入任意脚本片段。 */
     suspend fun control(action: Action): String = withContext(Dispatchers.IO) {
+        // 排查用：网关被谁停/重启的记录（SIGTERM 会让正在流的模型请求直接断掉）
+        AndroidAgentLogger.info("magpie control: action=${nameOf(action)}")
         val layout = resolveLayout() ?: return@withContext "两种形态都没装，先安装"
         val command = when (action) {
             // App 模式先写停止标记再停：守护据此不再自动拉起（模块模式的标记语义不同，不动）
@@ -176,8 +178,13 @@ internal object MagpieController {
                 if (layout.appMode) {
                     // 先 stop 再 start：换目录重装后旧实例可能还占着端口，
                     // stop 用放宽后的进程匹配能把它杀掉，否则新实例 bind 失败空转。
+                    // 2026-12-14: 有进程在跑时不能 stop —— 网关正在流模型响应，
+                    // stop 会发 SIGTERM 让请求直接断掉（实测就是「模型请求频繁中断」）。
+                    // 这种时候直接 start，脚本自己「已在运行」会早退。
                     "rm -f ${layout.stoppedFlag} ${layout.exitFlag}; " +
-                        "sh ${layout.serviceScript} stop; sh ${layout.serviceScript} start"
+                        "if pidof magpie >/dev/null 2>&1; then " +
+                        "sh ${layout.serviceScript} start; " +
+                        "else sh ${layout.serviceScript} stop; sh ${layout.serviceScript} start; fi"
                 } else {
                     "sh ${layout.serviceScript} start"
                 }
