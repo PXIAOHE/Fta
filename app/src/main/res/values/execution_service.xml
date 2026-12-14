@@ -19,4 +19,12 @@
     <string name="execution_bg_cmd_failed">Background command failed</string>
     <string name="execution_bg_cmd_open_hint">View status and logs under background tasks in Terminal</string>
     <string name="execution_bg_cmd_exit_code">Exit code %1$d</string>
+    <plurals name="execution_title_tasks">
+        <item quantity="one">%1$d task in progress</item>
+        <item quantity="other">%1$d tasks in progress</item>
+    </plurals>
+    <plurals name="execution_bg_cmd_running">
+        <item quantity="one">%1$d background command running</item>
+        <item quantity="other">%1$d background commands running</item>
+    </plurals>
 </resources>
