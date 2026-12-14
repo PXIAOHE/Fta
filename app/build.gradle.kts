@@ -54,8 +54,8 @@ android {
         // forkBaseCode 跳到 2026121200：必须严格大于上一代最后构建值（1.0.67 = 2026120667），
         // 否则新包 versionCode 回退，覆盖安装会被系统拒绝。
         // 再次升大版本时同样只换这里的基准，保证单调递增。
-        val forkBaseCode = 2026121200
-        val forkBaseName = "1.1"
+        val forkBaseCode = 2026122000
+        val forkBaseName = "1.2"
         versionCode = forkBaseCode + forkVersion
         versionName = "$forkBaseName.$forkVersion"
 
@@ -194,7 +194,7 @@ dependencies {
     implementation(libs.miuix.ui)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.glass)
-    implementation(libs.miuix.glass.icons)
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.material)
     implementation(libs.miuix.nav)
     implementation(libs.miuix.preference)
