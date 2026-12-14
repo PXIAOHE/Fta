@@ -88,10 +88,11 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 private enum class MemoryViewMode { Preview, Edit }
 
@@ -202,7 +203,7 @@ internal fun AgentMemoryScreen(
                 onBack = { onAction(AgentMemoryAction.NavigateBack) },
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Delete,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
                         enabled = canClear,
                         onClick = { showClearDialog = true },
