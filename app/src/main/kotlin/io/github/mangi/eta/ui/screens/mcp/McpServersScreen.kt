@@ -124,11 +124,12 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Refresh
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun McpServersScreen(
@@ -429,7 +430,7 @@ internal fun McpServersScreen(
                 onBack = onBack,
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Add,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
                         contentDescription = stringResource(R.string.mcp_add_server),
                         onClick = { showAdd = true },
                     )
@@ -888,7 +889,7 @@ internal fun McpServerDetailScreen(
                 onBack = onBack,
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Refresh,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                         contentDescription = stringResource(R.string.mcp_refresh_tools),
                         enabled = server != null && !working,
                         onClick = onRefresh,
