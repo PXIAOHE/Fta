@@ -30,7 +30,6 @@ import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentPersonalDomainToolCatalog
-import io.github.mangi.eta.agent.model.AgentDeviceToolArgs
 import io.github.mangi.eta.agent.model.AgentAskToolCatalog
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
