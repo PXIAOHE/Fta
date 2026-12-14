@@ -52,12 +52,20 @@ internal object AgentToolRequirements {
             "input", "clipboard",
             // 第三批：app / present
             "app", "present",
+            // 第五批：calendar 内部全是 PARTIAL，alarm / note 内部是 REQUIRED + ColorOS，
+            // 按各自最严档登记；calendar 单独放 PARTIAL 段
+
             "generate_image", "update_task_list", "goal_manage", "plan_manage",
             "connector_install", "connector_list", "connector_call",
             "kb_ingest", "kb_search", "kb_list",
         )
         register(
             RootRequirement.PARTIAL,
+            // 减工具第四批：两个聚合入口。内部动作 root 要求不一（get_flashlight 是 NONE、
+            // get_device_state 是 REQUIRED），统一按最严档登记，宁可多要 root 也不越权执行。
+            "device_info", "device_control",
+            // 日历组内部全是 PARTIAL
+            "calendar",
             "press_key", "network_info", "get_setting", "recent_notifications",
             "search_personal_orders", "terminal", "terminal_job", "terminal_daemon", "read_file",
             "write_file", "list_directory", "read_image", "edit_file", "stat_file", "glob_files", "grep_files",
@@ -81,6 +89,13 @@ internal object AgentToolRequirements {
                 } else ToolSystemAccess.NONE))
         }
         put("search_calendar_events", LocalToolRequirement(RootRequirement.PARTIAL, systemAccess = ToolSystemAccess.CALENDAR_READ))
+        // 第五批聚合入口：必须在 AgentPhoneToolCatalog 循环之后覆盖，
+        // 否则 calendar 会被 entry 循环里的 put 覆盖成某个子工具的档位。
+        // calendar 内部含读与写，systemAccess 取 CALENDAR_WRITE 保守处理。
+        put("calendar", LocalToolRequirement(RootRequirement.PARTIAL, systemAccess = ToolSystemAccess.CALENDAR_WRITE))
+        // alarm / note 内部子工具全是 REQUIRED + ColorOS
+        put("alarm", LocalToolRequirement(RootRequirement.REQUIRED, colorOs = true))
+        put("note", LocalToolRequirement(RootRequirement.REQUIRED, colorOs = true))
         listOf(
             "observe_screen", "screen", "pointer", "element", "input", "app", "tap", "tap_area", "tap_element", "long_press",
             "long_press_element", "swipe", "scroll", "scroll_element", "type_text", "input_text",

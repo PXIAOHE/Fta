@@ -446,6 +446,38 @@ internal class AgentLocalTools(
                     activeDisplayId = Display.DEFAULT_DISPLAY
                     textResult(deviceController.openSystemPanel(args.optString("panel")))
                 }
+                // 减工具第五批：calendar / alarm / note 按 selector 还原成旧工具名后执行
+                in CONSOLIDATED_PERSONAL_TOOLS -> {
+                    val selector = args.optString("action")
+                        .ifBlank { AgentPersonalDomainToolCatalog.specOf(toolCall.name)?.defaultSelector.orEmpty() }
+                    val legacy = AgentPersonalDomainToolCatalog.resolveLegacyName(toolCall.name, selector)
+                    if (legacy == null) {
+                        textResult(
+                            errorResult(
+                                "INVALID_ARGUMENT",
+                                "不支持的 action=\"$selector\"，可选值：" +
+                                    AgentPersonalDomainToolCatalog.specOf(toolCall.name)?.members?.keys?.joinToString(", "),
+                            )
+                        )
+                    } else {
+                        // action 是入口自己的判别器，旧工具不认；参数名其余保持一致
+                        val legacyArgs = JSONObject(args.toString()).apply { remove("action") }
+                        structuredDeviceTools.execute(legacy, legacyArgs)
+                            ?: textResult(errorResult("UNKNOWN_TOOL", "未知个人域工具 $legacy"))
+                    }
+                }
+                // 减工具第四批：device_info / device_control 还原成旧工具名后执行
+                in CONSOLIDATED_DEVICE_TOOLS -> {
+                    val resolved = AgentDeviceToolArgs.resolveToolName(toolCall.name, args)
+                    if (resolved == null) {
+                        textResult(errorResult("UNKNOWN_TOOL", "未知设备动作：${args.optString("action")}"))
+                    } else {
+                        structuredDeviceTools.execute(
+                            resolved,
+                            AgentDeviceToolArgs.restoreArguments(resolved, args),
+                        ) ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具 $resolved"))
+                    }
+                }
                 in DEVICE_TOOL_NAMES ->
                     structuredDeviceTools.execute(toolCall.name, args)
                         ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具"))
@@ -2062,6 +2094,11 @@ internal class AgentLocalTools(
         val DEVICE_TOOL_NAMES =
             DEVICE_DIRECT_TOOL_NAMES + DEVICE_SENSITIVE_READ_TOOL_NAMES +
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
+        /** 设备聚合入口：执行前需经 AgentDeviceToolArgs 还原成旧工具名。 */
+        val CONSOLIDATED_DEVICE_TOOLS = setOf("device_info", "device_control")
+        /** 个人域聚合入口：执行前需按 selector 还原成旧工具名。 */
+        val CONSOLIDATED_PERSONAL_TOOLS =
+            io.github.mangi.eta.agent.model.AgentPersonalDomainToolCatalog.specs.mapTo(linkedSetOf()) { it.name }
         val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write")
     }
 }
