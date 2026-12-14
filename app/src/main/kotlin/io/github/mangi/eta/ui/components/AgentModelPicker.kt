@@ -102,8 +102,6 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterials
@@ -111,6 +109,8 @@ import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 /**
  * 聊天首页顶栏的复合标题与模型切换入口：
@@ -541,7 +541,7 @@ private fun GlassModelPopupItem(
             }
         }
         Icon(
-            imageVector = MiuixIcons.Basic.Check,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             modifier = Modifier
                 .padding(start = GlassPopupDefaults.ItemIconGap)
@@ -864,7 +864,7 @@ private fun ModelPickerOptionRow(
         isCoui -> MiuixTheme.colorScheme.onTertiaryContainer
         else -> MiuixTheme.colorScheme.primary
     }
-    val checkIcon = if (isCoui) Icons.Rounded.Check else MiuixIcons.Glass.Ok
+    val checkIcon = if (isCoui) Icons.Rounded.Check else rememberSymbolVector(MiuixIcons.Symbol.Ok)
     Row(
         modifier = Modifier
             .fillMaxWidth()
