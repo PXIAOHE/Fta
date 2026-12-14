@@ -298,6 +298,12 @@ internal object Prefs {
         "get_clipboard", "set_clipboard" -> "clipboard"
         "launch_app", "search_apps", "open_uri", "open_system_panel" -> "app"
         "present_to_user", "release_gui" -> "present"
+        "get_device_state", "get_display_state", "get_sound_state", "get_flashlight", "get_hotspot",
+        "get_setting", "inspect_app", "device_status", "network_info",
+        "top_memory_apps", "top_storage_apps" -> "device_info"
+        "set_brightness", "set_screen_timeout", "set_sound_mode", "set_do_not_disturb",
+        "set_volume", "media_control", "set_flashlight", "set_hotspot", "set_device_state",
+        "set_setting", "app_state_control" -> "device_control"
         "browser_read", "browser_interact", "browser_screenshot" -> "browser_use"
         "search_coloros_notes" -> "search_notes"
         "search_coloros_memories" -> "search_system_memories"

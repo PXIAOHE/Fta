@@ -110,7 +110,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
         -> Icons.Rounded.Extension
     "set_alarm", "set_timer", "list_alarms", "list_active_timers" ->
         Icons.Rounded.Alarm
-    "device_status", "set_device_state", "get_device_environment" ->
+    "device_status", "set_device_state", "get_device_environment", "device_info", "device_control" ->
         Icons.Rounded.Smartphone
     "network_info", "wifi_credentials" -> Icons.Rounded.Wifi
     "media_control" -> Icons.Rounded.PlayArrow

@@ -41,6 +41,9 @@ internal object AgentToolCatalog {
             // 减工具第三批：app / present 两个入口替换 6 个旧工具
             AgentAppToolCatalog.removeConsolidated(tools)
             AgentAppToolCatalog.appendTo(tools)
+            // 减工具第四批（领域化）：device_info / device_control 两个入口替换 22 个设备工具
+            AgentDeviceConsolidatedToolCatalog.removeConsolidated(tools)
+            AgentDeviceConsolidatedToolCatalog.appendTo(tools)
             AgentDeviceToolCatalog.appendTo(
                 tools,
                 directTools = deviceDirectTools,

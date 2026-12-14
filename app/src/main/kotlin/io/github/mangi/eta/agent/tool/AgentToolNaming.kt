@@ -64,6 +64,8 @@ internal object AgentToolNaming {
         "clipboard" to "屏幕与界面|读写剪贴板",
         "app" to "屏幕与界面|应用启动与链接",
         "present" to "屏幕与界面|投屏与释放",
+        "device_info" to "设备与系统|读取设备状态",
+        "device_control" to "设备与系统|修改设备状态",
         "tap" to "屏幕与界面|按坐标点击",
         "tap_area" to "屏幕与界面|点击区域",
         "tap_element" to "屏幕与界面|点击元素",

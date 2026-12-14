@@ -58,6 +58,9 @@ internal object AgentToolRequirements {
         )
         register(
             RootRequirement.PARTIAL,
+            // 减工具第四批：两个聚合入口。内部动作 root 要求不一（get_flashlight 是 NONE、
+            // get_device_state 是 REQUIRED），统一按最严档登记，宁可多要 root 也不越权执行。
+            "device_info", "device_control",
             "press_key", "network_info", "get_setting", "recent_notifications",
             "search_personal_orders", "terminal", "terminal_job", "terminal_daemon", "read_file",
             "write_file", "list_directory", "read_image", "edit_file", "stat_file", "glob_files", "grep_files",
