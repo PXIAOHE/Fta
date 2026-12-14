@@ -98,7 +98,6 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -107,6 +106,8 @@ import io.github.suqi8.coui.kmp.basic.HorizontalDivider as CouiDivider
 import io.github.suqi8.coui.kmp.basic.TimePicker as CouiTimePicker
 import io.github.suqi8.coui.kmp.basic.TimeValue as CouiTimeValue
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun ScheduledTaskEditorScreen(
@@ -707,7 +708,7 @@ internal fun ScheduledTaskEditorScreen(
                 modifier = Modifier.imePadding(),
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Ok,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                         contentDescription = stringResource(R.string.action_save),
                         enabled = canSave,
                         onClick = onSaveClick,
