@@ -33,9 +33,12 @@ internal object MagpieInstaller {
 
     private const val MIRROR_PREFIX = "https://gh-proxy.com/"
     private const val UPDATE_JSON = "https://raw.githubusercontent.com/mariusarva/magpie/main/update.json"
-    private const val FALLBACK_ZIP = "https://github.com/mariusarva/magpie/releases/download/v2.3/magpie-v2.3.zip"
+    private const val FALLBACK_ZIP = "https://github.com/mariusarva/magpie/releases/download/v2.5/magpie-v2.5.zip"
 
     private const val MODULE_DIR = "/data/adb/modules/magpie"
+
+    /** Bun 选型补丁的幂等标记：脚本里出现这行就说明已经打过「试跑验证」补丁。 */
+    private const val BUN_VERIFY_MARK = "Fta Bun 选型"
 
     /** App 模式固定用独立端口，避免和 KSU 模块的 3425/3430 抢端口（真机验证可并存）。 */
     const val APP_API_PORT = 3445
@@ -368,15 +371,13 @@ internal object MagpieInstaller {
     private fun patchSelfcheckBun(root: File) {
         val file = File(root, "scripts/magpie-selfcheck.sh")
         val text = runCatching { file.readText() }.getOrNull() ?: return
-        if ("runtimes/bun" in text) return
-        val oldBun = ".cache/magpie/bun\"/*/magpie-bun 2>/dev/null | head -1)"
-        val newBun = ".cache/magpie/bun\"/*/magpie-bun \"\$MP/data/.config/magpie/runtimes/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        if (BUN_VERIFY_MARK in text) return
         val oldCache = "export BUN_INSTALL_CACHE_DIR=\"\$MP/data/.cache/magpie/bun/install-cache\""
         val newCache = "case \"\$_bun\" in */.config/magpie/runtimes/bun/*) BUNROOT=\$(dirname \"\$(dirname \"\$_bun\")\") ;; " +
             "*) BUNROOT=\"\$MP/data/.cache/magpie/bun\" ;; esac; " +
             "export BUN_INSTALL_CACHE_DIR=\"\$BUNROOT/install-cache\""
         var out = text
-        if (oldBun in out) out = out.replace(oldBun, newBun)
+        out = replaceBunLookup(out, "\$MP")
         if (oldCache in out) out = out.replace(oldCache, newCache)
         if (out != text) runCatching { file.writeText(out) }
     }
@@ -386,17 +387,72 @@ internal object MagpieInstaller {
      * 命中不到就不 export MAGPIE_BUN —— magpie 转而去下官方 glibc 版 Bun，Android 上
      * execve 找不到 /lib/ld-linux-aarch64.so.1，报「this system can't start the Bun
      * magpie downloaded … no such file or directory」，插件装不上。
-     * 这里补上 runtimes 兜底，和 selfcheck 的补丁保持同一份逻辑。
+     *
+     * v1.1.6 起这里只补了「runtimes 目录也在候选里」，但仍是 `ls | head -1`：
+     * 文件在就算可用。App 模式下 magpie 自己下的 glibc 版正好落在
+     * `data/.config/magpie/runtimes/bun/<ver>/magpie-bun`，被排在最前 → 选中 →
+     * 写进 MAGPIE_BUN → 插件全装不上（社区反馈的那条报错）。
+     *
+     * v1.1.10 起改成「试跑验证」：每份候选都跑 `--version`，只认真出版本号的那份；
+     * 选定后落位到 magpie 自查找用的 `.cache/magpie/bun/<ver>/`，并把缓存里的
+     * 坏副本顶掉；一份都跑不起来就 unset，让 magpie 自己报明确的错。
      */
     private fun patchServiceBun(root: File) {
         val file = File(root, "scripts/magpie.service")
         val text = runCatching { file.readText() }.getOrNull() ?: return
-        if ("runtimes/bun" in text) return
-        val oldBun = ".cache/magpie/bun\"/*/magpie-bun 2>/dev/null | head -1)"
-        val newBun = ".cache/magpie/bun\"/*/magpie-bun " +
-            "\"\$magpie_path/data/.config/magpie/runtimes/bun\"/*/magpie-bun 2>/dev/null | head -1)"
-        if (oldBun !in text) return
-        runCatching { file.writeText(text.replace(oldBun, newBun)) }
+        if (BUN_VERIFY_MARK in text) return
+        val out = replaceBunLookup(text, "\$magpie_path")
+        if (out != text) runCatching { file.writeText(out) }
+    }
+
+    /**
+     * 把脚本里的 Bun 选型整段换成「试跑验证 + 落位 .cache」。
+     * [pathVar] 是脚本里的模块根变量名（`$magpie_path` / `$MP`）。
+     * 命中不了就原样返回 —— 上游脚本结构变了也不要写坏文件。
+     */
+    private fun replaceBunLookup(text: String, pathVar: String): String {
+        val oldA = "  _bun=\$(ls \"$pathVar/data/.cache/magpie/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        val oldB = "  _bun=\$(ls \"$pathVar/data/.cache/magpie/bun\"/*/magpie-bun " +
+            "\"$pathVar/data/.config/magpie/runtimes/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        val oldSelfcheck = "_bun=\$(ls \"$pathVar/data/.cache/magpie/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        val hit = when {
+            oldA in text -> oldA
+            oldB in text -> oldB
+            oldSelfcheck in text -> oldSelfcheck
+            else -> return text
+        }
+        val indent = if (hit.startsWith("  ")) "  " else ""
+        val block = "$indent# $BUN_VERIFY_MARK: 只认「--version 真出版本号」的 Bun。" +
+            "glibc 版文件同样存在, execve 却回 ENOENT（/lib/ld-linux-aarch64.so.1 不在这台机上），" +
+            "光看文件在不在会选错、插件装不上。\n" +
+            "${indent}_bun=\"\"\n" +
+            "${indent}for _fb in \"\${MAGPIE_BUN:-}\" \"$pathVar/data/.config/magpie/runtimes/bun\"/*/magpie-bun \\\n" +
+            "${indent}           \"$pathVar/bun/magpie-bun\" \"$pathVar/data/.cache/magpie/bun\"/*/magpie-bun; do\n" +
+            "${indent}  [ -n \"\$_fb\" ] || continue\n" +
+            "${indent}  [ -f \"\$_fb\" ] && [ -x \"\$_fb\" ] || continue\n" +
+            "${indent}  _fv=\$(\"\$_fb\" --version 2>/dev/null | head -1 | tr -d ' \\r')\n" +
+            "${indent}  case \"\$_fv\" in [0-9]*.[0-9]*.[0-9]*) _bun=\"\$_fb\"; _fver=\${_fv%%+*}; break ;; esac\n" +
+            "${indent}done\n" +
+            "${indent}if [ -n \"\$_bun\" ]; then\n" +
+            "${indent}  _fcache=\"$pathVar/data/.cache/magpie/bun/\$_fver\"\n" +
+            "${indent}  mkdir -p \"\$_fcache\" 2>/dev/null\n" +
+            "${indent}  if [ \"\$_bun\" != \"\$_fcache/magpie-bun\" ]; then\n" +
+            "${indent}    _fcv=\$(\"\$_fcache/magpie-bun\" --version 2>/dev/null | head -1 | tr -d ' \\r')\n" +
+            "${indent}    case \"\$_fcv\" in\n" +
+            "${indent}      [0-9]*.[0-9]*.[0-9]*) _bun=\"\$_fcache/magpie-bun\" ;;\n" +
+            "${indent}      *) ln -sfn \"\$_bun\" \"\$_fcache/magpie-bun\" 2>/dev/null || cp -f \"\$_bun\" \"\$_fcache/magpie-bun\" 2>/dev/null\n" +
+            "${indent}         _fcv=\$(\"\$_fcache/magpie-bun\" --version 2>/dev/null | head -1 | tr -d ' \\r')\n" +
+            "${indent}         case \"\$_fcv\" in [0-9]*.[0-9]*.[0-9]*) _bun=\"\$_fcache/magpie-bun\" ;; esac ;;\n" +
+            "${indent}    esac\n" +
+            "${indent}  fi\n" +
+            "${indent}  export MAGPIE_BUN=\"\$_bun\"\n" +
+            "${indent}else\n" +
+            "${indent}  unset MAGPIE_BUN\n" +
+            "${indent}fi"
+        var out = text.replace(hit, block)
+        // 原来那行 export 已被整段替换掉，残留的旧行要清掉，否则会覆盖验证结果
+        out = Regex("""\n[ \t]*\[ -n "${'$'}_bun" \] && export MAGPIE_BUN="${'$'}_bun"""").replace(out, "")
+        return out
     }
 
     private fun patchBinUpdateState(root: File) {
