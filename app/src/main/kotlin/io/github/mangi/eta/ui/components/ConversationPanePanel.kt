@@ -127,12 +127,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PushPin
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Delete
-import top.yukonga.miuix.kmp.icon.glass.Download
-import top.yukonga.miuix.kmp.icon.glass.Edit
-import top.yukonga.miuix.kmp.icon.glass.More
-import top.yukonga.miuix.kmp.icon.glass.Pin
-import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -151,7 +145,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Add
-import top.yukonga.miuix.kmp.icon.glass.Import
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Restore
@@ -167,6 +160,13 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Close
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.Pin
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.More
 
 @Stable
 private class PaneBarInsets {
@@ -1609,7 +1609,7 @@ private fun ConversationHistoryRow(
                 )
             } else if (conversation.isPinned) {
                 Icon(
-                    imageVector = if (isCoui) ConversationPaneIcons.Pin else MiuixIcons.Glass.Pin,
+                    imageVector = if (isCoui) ConversationPaneIcons.Pin else rememberSymbolVector(MiuixIcons.Symbol.Pin),
                     contentDescription = null,
                     modifier = Modifier
                         .padding(start = 6.dp)
@@ -1636,7 +1636,7 @@ private fun ConversationHistoryRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isCoui) Icons.Outlined.MoreHoriz else MiuixIcons.Glass.More,
+                        imageVector = if (isCoui) Icons.Outlined.MoreHoriz else rememberSymbolVector(MiuixIcons.Symbol.More),
                         contentDescription = moreLabel,
                         modifier = Modifier.size(if (isCoui) 17.dp else 20.dp),
                         tint = summaryColor,
@@ -1714,7 +1714,7 @@ private fun ConversationHistoryRow(
                     ) {
                         GlassPopupItem(
                             text = pinText,
-                            icon = MiuixIcons.Glass.Pin,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Pin),
                             onClick = {
                                 showActionMenu = false
                                 onTogglePin()
@@ -1722,7 +1722,7 @@ private fun ConversationHistoryRow(
                         )
                         GlassPopupItem(
                             text = renameText,
-                            icon = MiuixIcons.Glass.Edit,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                             onClick = {
                                 showActionMenu = false
                                 onRename()
@@ -1730,7 +1730,7 @@ private fun ConversationHistoryRow(
                         )
                         GlassPopupItem(
                             text = "移到分类",
-                            icon = MiuixIcons.Glass.Import,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Import),
                             onClick = {
                                 showActionMenu = false
                                 onMoveToCategory()
@@ -1738,7 +1738,7 @@ private fun ConversationHistoryRow(
                         )
                         GlassPopupItem(
                             text = exportText,
-                            icon = MiuixIcons.Glass.Download,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Download),
                             onClick = {
                                 showActionMenu = false
                                 onExport()
@@ -1753,7 +1753,7 @@ private fun ConversationHistoryRow(
                         )
                         GlassPopupItem(
                             text = deleteText,
-                            icon = MiuixIcons.Glass.Delete,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                             contentColor = MiuixTheme.colorScheme.error,
                             onClick = {
                                 showActionMenu = false
