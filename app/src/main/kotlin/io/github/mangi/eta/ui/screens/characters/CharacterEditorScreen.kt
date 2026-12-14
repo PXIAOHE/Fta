@@ -47,7 +47,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +61,8 @@ import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.voice.SpeechVoicePresets
 import io.github.mangi.eta.ui.voice.label
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun CharacterEditorScreen(
@@ -247,7 +248,7 @@ internal fun CharacterEditorScreen(
                 modifier = Modifier.imePadding(),
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Ok,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                         contentDescription = saveActionDesc,
                         enabled = canSave,
                         onClick = { store.saveEditor(onSaved) },
