@@ -222,6 +222,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 AppStrings.get(R.string.runtime_err_service_stopped, "Agent Runtime 服务已停止")
             )
         }
+        // 暂停只由本服务发起，而操作权协调器是进程级的：遗留的暂停会让后续 GUI 操作一直排队等待
+        guiControl.resumeForUser()
         displayedRun = null
         serviceScope.cancel()
         AgentExecutionService.updateRunStatus(this, null, activeRunCount = 0)
@@ -929,6 +931,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private fun cancelRun(runId: String) {
         if (runId.isBlank()) return
         val run = runs.get(runId) ?: return
+        AndroidAgentLogger.warn(
+            "agent run cancel: runId=$runId preparing=${run.preparing} " +
+                "userPaused=${guiControl.state.value.userPaused}",
+        )
         if (run.preparing) {
             run.session.controller.cancel()
             failBeforeExecution(
@@ -1218,6 +1224,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             ),
             primaryRunId = targetRun?.takeIf { !it.session.isTerminal }?.runId,
             isPaused = targetRun?.session?.controller?.isPaused == true,
+            taskTitle = targetRun?.request?.let(::executionTaskTitle).orEmpty(),
         )
     }
 
@@ -1229,6 +1236,22 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             ?.let(ScheduledTaskRunContext::fromAdapterPayload)
             ?: return false
         return !scheduled.showRunningNotification
+    }
+
+    /**
+     * 定时任务用任务名，普通对话用本轮提问的首行；压缩/重写等内部操作没有用户任务名可展示。
+     * 通知标题单行展示，超长原文既没意义也会放大刷新签名，统一交给 executionTaskSummary 截断。
+     */
+    private fun executionTaskTitle(request: AgentRuntimeWire.RunRequest): String {
+        val handoff = request.handoff
+        if (handoff != null && handoff.source == AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE) {
+            val scheduled = AgentExternalArchivePayload.from(handoff.payload)
+                ?.adapterPayload
+                ?.let(ScheduledTaskRunContext::fromAdapterPayload)
+            if (scheduled != null) return executionTaskSummary(scheduled.taskName)
+        }
+        if (request.operation != AgentRuntimeWire.OP_CHAT) return ""
+        return executionTaskSummary(request.prompt)
     }
 
     @SuppressLint("WakelockTimeout")
