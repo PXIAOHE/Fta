@@ -591,6 +591,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 handleAcceptedRunEvent(run, event)
             },
             persistArtifacts = ::persistRunArtifacts,
+            onFinalizing = { run.markFinalizing() },
         ).execute(run.session, run.request)
         if (!outcome.shouldUpdateHost) return
         postTerminalOverlay(
@@ -1079,6 +1080,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     }
 
     private fun ensureOverlayVisible() {
+        // 走过浮层渠道的 run 记一笔：之后即使胶囊刚释放，也不允许通知回弹到灵动岛
+        displayedRun?.hasUsedGuiOverlay = true
         showOverlay()
     }
 
@@ -1204,7 +1207,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             archivedSource = archive?.first.orEmpty(),
             archivedKey = archive?.second.orEmpty(),
             startedAtEpochMs = targetRun?.startedAtEpochMs ?: 0L,
-            suppressLiveUpdate = guiOverlayActive || allActiveRunsSilent,
+            suppressLiveUpdate = AgentOverlayVisibilityPolicy.shouldSuppressLiveUpdate(
+                capsuleVisible = capsuleView != null,
+                resultCardVisible = resultCardView != null,
+                virtualDisplayActive = virtualDisplayState.value.active,
+                hasActiveGuiOwner = owner != null && !owner.session.isTerminal,
+                allActiveRunsSilent = allActiveRunsSilent,
+                targetRunUsedGuiOverlay = targetRun?.hasUsedGuiOverlay == true,
+                targetRunFinalizing = targetRun?.isEnding == true,
+            ),
             primaryRunId = targetRun?.takeIf { !it.session.isTerminal }?.runId,
             isPaused = targetRun?.session?.controller?.isPaused == true,
         )

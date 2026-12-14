@@ -30,9 +30,21 @@ internal class RuntimeRunRegistry(private val capacity: Int = MAX_ACTIVE_RUNS) {
         @Volatile var preparing: Boolean = true
             private set
         @Volatile var guiStatus: GuiControlStatus? = null
+        /** 本轮是否走过 GUI 浮层展示渠道（胶囊/结果卡），用于抑制灵动岛回弹。 */
+        @Volatile var hasUsedGuiOverlay: Boolean = false
+        @Volatile var finalizing: Boolean = false
+            private set
         var overlayState: AgentOverlayState = AgentOverlayState.Initial
         var hasExecutedForegroundTool: Boolean = false
         var completedContext: CompletedContext? = null
+
+        /** 已进入收尾（提交结果/落盘）或已终止：此时不再让通知去抢灵动岛。 */
+        val isEnding: Boolean
+            get() = finalizing || session.isCommitting || session.isTerminal
+
+        fun markFinalizing() {
+            finalizing = true
+        }
         internal var predecessors: List<Run> = emptyList()
         private val terminal = CountDownLatch(1)
 
