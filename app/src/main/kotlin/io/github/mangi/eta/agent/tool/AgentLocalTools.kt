@@ -29,6 +29,8 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.AgentPersonalDomainToolCatalog
+import io.github.mangi.eta.agent.model.AgentDeviceToolArgs
 import io.github.mangi.eta.agent.model.AgentAskToolCatalog
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
@@ -456,7 +458,8 @@ internal class AgentLocalTools(
                             errorResult(
                                 "INVALID_ARGUMENT",
                                 "不支持的 action=\"$selector\"，可选值：" +
-                                    AgentPersonalDomainToolCatalog.specOf(toolCall.name)?.members?.keys?.joinToString(", "),
+                                    AgentPersonalDomainToolCatalog.specOf(toolCall.name)
+                                        ?.members?.keys?.joinToString(", ").orEmpty(),
                             )
                         )
                     } else {
