@@ -47,10 +47,11 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Import
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 internal val CharacterCardPadding = 12.dp
 private val CharacterGridSpacing = 12.dp
@@ -201,13 +202,13 @@ internal fun CharacterLibraryScreen(
                 onBack = onBack,
                 actions = {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Import,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Import),
                         contentDescription = importCardDesc,
                         enabled = !store.busy,
                         onClick = importCard,
                     )
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Add,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
                         contentDescription = createCharacterText,
                         enabled = !store.busy,
                         onClick = createCharacter,
