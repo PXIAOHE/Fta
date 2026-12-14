@@ -37,7 +37,25 @@ internal class AgentExecutionService : Service() {
     }
     private val owner = ownerSequence.incrementAndGet()
     private var foregroundActive = false
+    private var lastStartId = 0
     @Volatile private var startRejected = false
+
+    /**
+     * 系统「锁屏显示敏感内容」默认允许，VISIBILITY_PRIVATE 只在用户主动关闭时才生效；
+     * 任务名可能很私密，因此息屏或锁定时主动改发脱敏内容。
+     * 息屏时键盘锁可能延迟上锁，故 SCREEN_OFF 即视为锁定，直到 USER_PRESENT 或亮屏且未上锁。
+     */
+    private var lockScreenRedacted = false
+    private val lockStateReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+            when (intent.action) {
+                android.content.Intent.ACTION_SCREEN_OFF -> updateLockScreenRedaction(true)
+                android.content.Intent.ACTION_USER_PRESENT -> updateLockScreenRedaction(false)
+                android.content.Intent.ACTION_SCREEN_ON ->
+                    updateLockScreenRedaction(getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -47,7 +65,25 @@ internal class AgentExecutionService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.execution_channel), NotificationManager.IMPORTANCE_LOW),
         )
+        lockScreenRedacted = !getSystemService(android.os.PowerManager::class.java).isInteractive ||
+            getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            lockStateReceiver,
+            android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_SCREEN_OFF)
+                addAction(android.content.Intent.ACTION_SCREEN_ON)
+                addAction(android.content.Intent.ACTION_USER_PRESENT)
+            },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         ensureForeground()
+    }
+
+    private fun updateLockScreenRedaction(redacted: Boolean) {
+        if (lockScreenRedacted == redacted) return
+        lockScreenRedacted = redacted
+        if (foregroundActive) refreshNotification()
     }
 
     private fun ensureForeground() {
@@ -64,6 +100,7 @@ internal class AgentExecutionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (intent?.action == ACTION_STOP) {
             stopTasks()
         } else if (intent?.action == ACTION_TOGGLE_PAUSE) {
@@ -101,6 +138,7 @@ internal class AgentExecutionService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        runCatching { unregisterReceiver(lockStateReceiver) }
         runCatching { pauseDispatch.shutdownNow() }
         // 销毁时同样收回本服务拥有的任务。回收在独立有界工作线程上完成，不阻塞 Main。
         stopQueue.close(leases.drainOwner(owner))
@@ -118,7 +156,9 @@ internal class AgentExecutionService : Service() {
         if (leases.closeOwnerIfIdle(owner)) {
             foregroundActive = false
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            // 启动可能发生在别的线程：无条件 stopSelf 会让系统判定「未及时 startForeground」而崩溃；
+            // 按 startId 停止，期间有新启动就保留服务，由它的 onStartCommand 重新进入前台。
+            stopSelf(lastStartId)
         } else {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         }
@@ -155,19 +195,43 @@ internal class AgentExecutionService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val taskCount = if (activeRunCount > 0) activeRunCount else leases.count()
-        val headline = executionHeadline(this, status, taskCount)
+        // 标题说明任务本身、正文说明当前进展；锁屏/息屏时换成不含任务原文的脱敏版本
+        val content = ExecutionNotificationContent.of(
+            resources, status, taskCount, currentTaskTitle, backgroundCommandLabels,
+        )
+        // 仅剩后台命令时点通知直达终端，而不是回到上次的对话
+        val tap = if (content.kind == ExecutionNotificationContent.Kind.BACKGROUND_COMMANDS) {
+            PendingIntent.getActivity(
+                this, 2,
+                Intent(this, MainActivity::class.java)
+                    .setAction(MainActivity.ACTION_OPEN_TERMINAL)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            open
+        }
+        val titleText = if (lockScreenRedacted) content.publicTitle else content.title
+        val bodyText = if (lockScreenRedacted) content.publicText else content.text
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(BRAND_COLOR)
-            .setContentTitle(headline)
+            .setContentTitle(titleText)
             // 第二行必须有内容：只有标题时系统按紧凑单行卡片排版，按钮行会压到图标与标题上
             // （HyperOS 的通知中心与灵动岛展开态都能复现）。
-            .setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount.coerceAtLeast(1), taskCount.coerceAtLeast(1)))
-            .setContentIntent(open)
+            .setContentText(
+                bodyText.ifBlank {
+                    resources.getQuantityString(
+                        R.plurals.execution_summary, taskCount.coerceAtLeast(1), taskCount.coerceAtLeast(1),
+                    )
+                },
+            )
+            .setContentIntent(tap)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
 
-        if (status != null) {
+        if (content.kind == ExecutionNotificationContent.Kind.AGENT_RUN) {
             val runId = primaryRunId
             // Android 通知最多渲染 3 个 action，超出的直接不显示（HyperOS 上还会把卡片撑破、
             // 按钮条压到卡片下沿）。有 run 时三个位置分给 暂停/继续、插入、停止，
@@ -216,8 +280,17 @@ internal class AgentExecutionService : Service() {
                     ).build(),
                 )
         } else {
+            // 只剩后台命令时给「打开」直达终端；纯任务列表只留停止
+            if (content.kind == ExecutionNotificationContent.Kind.BACKGROUND_COMMANDS) {
+                builder.addAction(
+                    Notification.Action.Builder(null, getString(R.string.execution_action_open), tap).build(),
+                )
+            }
             builder
-                .setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount))
+                .setContentText(
+                    (if (lockScreenRedacted) content.publicText else content.text)
+                        .ifBlank { resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount) },
+                )
                 .addAction(
                     Notification.Action.Builder(
                         null,
@@ -274,6 +347,10 @@ internal class AgentExecutionService : Service() {
         private var runPaused = false
         private var currentConversationId: String = ""
         private var currentArchivedSource: String = ""
+        /** 本轮任务名（定时任务名或提问首行），用于通知标题；压缩/重写等内部操作留空。 */
+        private var currentTaskTitle: String = ""
+        /** 后台命令的说明（无说明时为命令本身），按启动时间倒序；仅在没有 Agent run 时展示。 */
+        private var backgroundCommandLabels: List<String> = emptyList()
         private var currentArchivedKey: String = ""
         private var currentStartedAtEpochMs: Long = 0L
         private var suppressLiveUpdate: Boolean = false
@@ -294,6 +371,7 @@ internal class AgentExecutionService : Service() {
             suppressLiveUpdate: Boolean = false,
             primaryRunId: String? = null,
             isPaused: Boolean = false,
+            taskTitle: String = "",
         ) {
             mainHandler.post {
                 runStatus = status
@@ -302,6 +380,7 @@ internal class AgentExecutionService : Service() {
                 this.runPaused = isPaused
                 currentConversationId = conversationId
                 currentArchivedSource = archivedSource
+                currentTaskTitle = taskTitle
                 currentArchivedKey = archivedKey
                 currentStartedAtEpochMs = startedAtEpochMs
                 this.suppressLiveUpdate = suppressLiveUpdate
@@ -310,7 +389,8 @@ internal class AgentExecutionService : Service() {
                 // isPaused 必须参与签名：暂停只改按钮文案与图标，标题和计数都不变，
                 // 漏掉它时通知不会重建，暂停键会一直停在「暂停」而看起来像没生效。
                 val signature = "$headline|$conversationId|$archivedSource|$archivedKey|$count|" +
-                    "${status != null}|$suppressLiveUpdate|$primaryRunId|$isPaused"
+                    "${status != null}|$suppressLiveUpdate|$primaryRunId|$isPaused|$taskTitle|" +
+                    backgroundCommandLabels.joinToString(",")
                 if (signature == publishedSignature) return@post
                 publishedSignature = signature
                 instance?.takeIf { it.foregroundActive }?.refreshNotification()
@@ -325,6 +405,15 @@ internal class AgentExecutionService : Service() {
             if (status == null) return context.getString(R.string.execution_title)
             val statusLabel = status.localizedText(context.resources)
             return if (taskCount > 1) "$statusLabel · $taskCount" else statusLabel
+        }
+
+        /** 后台命令说明变化时刷新通知；只在集合内容真的变了才重建。 */
+        fun updateBackgroundCommands(labels: List<String>) {
+            mainHandler.post {
+                if (labels == backgroundCommandLabels) return@post
+                backgroundCommandLabels = labels
+                instance?.takeIf { it.foregroundActive }?.refreshNotification()
+            }
         }
 
         /** 必须从有效的用户入口取得引用，再创建会话或子进程；失败时调用方不启动任务。 */
