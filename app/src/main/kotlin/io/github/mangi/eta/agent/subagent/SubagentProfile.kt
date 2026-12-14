@@ -46,10 +46,18 @@ internal data class SubagentProfile(
         }
     }
 
+    /**
+     * 默认拒绝（白名单制）。
+     *
+     * 历史实现是「黑名单 + 若干放行分支」，每加一个 GUI/设备工具就得记得往
+     * [FORBIDDEN_TOOLS] 里补一次，漏一个就是给子代理开后门 —— 减工具四批里
+     * 每批都在补这个洞。这里反过来：只有命中显式白名单才放行，黑名单退化为二次保险。
+     */
     fun isToolAllowed(toolName: String): Boolean {
-        if (toolName.isBlank() || toolName in FORBIDDEN_TOOLS || toolName in disallowedTools) {
-            return false
-        }
+        if (toolName.isBlank()) return false
+        // 二次保险：显式禁止的永不放行，即使出现在白名单里
+        if (toolName in FORBIDDEN_TOOLS || toolName in disallowedTools) return false
+
         val customAllowlist = explicitTools
         if (customAllowlist != null) {
             if (toolName in customAllowlist) return true
@@ -58,14 +66,20 @@ internal data class SubagentProfile(
             ) {
                 return true
             }
+            // "*" 也不再等于「除了黑名单全都给」，仍受白名单与设备写工具约束
             if ("*" in customAllowlist) {
-                return toolName !in DEFAULT_DEVICE_WRITE_TOOLS
+                return toolName in SAFE_WRITABLE_NOWHERE_SCOPE || toolName in READ_ONLY_TOOLS
             }
             return false
         }
-        if (toolName in READ_ONLY_TOOLS || toolName in PersonalSearchTools.names || toolName in AgentPhoneToolCatalog.reads) {
-            return true
-        }
+
+        // 只读能力：显式白名单
+        if (toolName in READ_ONLY_TOOLS) return true
+        if (toolName in PersonalSearchTools.names) return true
+        if (toolName in AgentPhoneToolCatalog.reads) return true
+        // 设备只读聚合入口（其写动作在 device_control，不在白名单内）
+        if (toolName == "device_info") return true
+
         if (!allowWriteFilesAndTerminal) return false
         return toolName in CODER_EXTRA_TOOLS || toolName.startsWith("mcp_")
     }
@@ -92,6 +106,10 @@ internal data class SubagentProfile(
             "clipboard",
             "app",
             "present",
+            // 设备写入口：读放行（device_info），写一律不给子代理
+            "device_control",
+            // 个人域聚合入口含写动作（create/update/delete），一律不给子代理
+            "calendar", "alarm", "note",
             "observe_screen",
             "release_gui",
             "present_to_user",
@@ -198,6 +216,14 @@ internal data class SubagentProfile(
             "set_timer",
             "set_volume",
             "media_control",
+        )
+
+        /** "*" 自定义白名单仍只给这些额外能力，避免一刀切放开写操作。 */
+        private val SAFE_WRITABLE_NOWHERE_SCOPE: Set<String> = setOf(
+            "web_search", "fetch_url", "browser_use", "image_search",
+            "download_url", "get_page_info", "get_readable", "find_elements", "get_text",
+            "kb_search", "kb_list", "connector_list",
+            "subagent", "conversation_history", "ask_user",
         )
 
         private val CODER_EXTRA_TOOLS =

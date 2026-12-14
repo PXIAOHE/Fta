@@ -104,6 +104,11 @@ internal class AgentTraceFormatter {
                 else -> "启动应用"
             }
             "present" -> if (toolAction(toolCall.argumentsJson, "show") == "release") "释放操作权" else "投屏给用户"
+            "device_info" -> "读取设备状态"
+            "device_control" -> "修改设备状态"
+            "calendar" -> "日历日程"
+            "alarm" -> "闹钟与计时器"
+            "note" -> "便签"
             "read_image" -> AppStrings.get(R.string.trace_arg_read_image, "查看图片")
             ImageGenToolCatalog.TOOL_NAME -> summarizeImageGenArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
