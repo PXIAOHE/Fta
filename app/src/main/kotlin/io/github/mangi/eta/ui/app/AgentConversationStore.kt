@@ -178,8 +178,9 @@ internal object AgentConversationStore {
                             }
                         }
                         phase = "write_selection"
+                        // selectedConversationId == null 代表用户主动停在未落盘的新建空对话；
+                        // 不再回退到「最近更新的历史会话」，否则退出时会把空对话选区丢掉。
                         val selected = selectedConversationId?.takeIf { it in current }
-                            ?: current.maxByOrNull { it.value.updatedAt }?.key
                         if (selected == null) dao.deleteState()
                         else dao.insertState(ConversationStateEntity(selectedConversationId = selected))
                     }
@@ -241,7 +242,8 @@ internal object AgentConversationStore {
         val selected: String? = if (startInNewChat) {
             null
         } else {
-            dao.state()?.selectedConversationId?.takeIf { it in states } ?: states.keys.first()
+            // 恢复上次：无选区记录（退出前停在新建空对话）时保持空白，不再强行跳到最近会话
+            dao.state()?.selectedConversationId?.takeIf { it in states }
         }
         val loaded = selected?.let { loadConversation(context, it) }
         if (loaded != null && selected != null) states[selected] = loaded
