@@ -73,8 +73,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun ImageGenGalleryScreen(
@@ -257,7 +258,7 @@ internal fun ImageGenGalleryScreen(
                 actions = {
                     if (records.isNotEmpty()) {
                         MiuixTopBarActionButton(
-                            icon = MiuixIcons.Glass.Delete,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                             contentDescription = stringResource(R.string.imagegen_gallery_clear_all_desc),
                             onClick = { confirmClearAll = true },
                         )
