@@ -446,6 +446,18 @@ internal class AgentLocalTools(
                     activeDisplayId = Display.DEFAULT_DISPLAY
                     textResult(deviceController.openSystemPanel(args.optString("panel")))
                 }
+                // 减工具第四批：device_info / device_control 还原成旧工具名后执行
+                in CONSOLIDATED_DEVICE_TOOLS -> {
+                    val resolved = AgentDeviceToolArgs.resolveToolName(toolCall.name, args)
+                    if (resolved == null) {
+                        textResult(errorResult("UNKNOWN_TOOL", "未知设备动作：${args.optString("action")}"))
+                    } else {
+                        structuredDeviceTools.execute(
+                            resolved,
+                            AgentDeviceToolArgs.restoreArguments(resolved, args),
+                        ) ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具 $resolved"))
+                    }
+                }
                 in DEVICE_TOOL_NAMES ->
                     structuredDeviceTools.execute(toolCall.name, args)
                         ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具"))
@@ -2062,6 +2074,8 @@ internal class AgentLocalTools(
         val DEVICE_TOOL_NAMES =
             DEVICE_DIRECT_TOOL_NAMES + DEVICE_SENSITIVE_READ_TOOL_NAMES +
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
+        /** 设备聚合入口：执行前需经 AgentDeviceToolArgs 还原成旧工具名。 */
+        val CONSOLIDATED_DEVICE_TOOLS = setOf("device_info", "device_control")
         val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write")
     }
 }

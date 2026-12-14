@@ -62,6 +62,8 @@ internal fun toolDisplayNameResource(name: String): Int? = when (name) {
     "clipboard" -> R.string.tool_set_clipboard
     "app" -> R.string.tool_launch_app
     "present" -> R.string.tool_present_to_user
+    "device_info" -> R.string.tool_ui_device_status_567a4c
+    "device_control" -> R.string.tool_ui_network_switch_834347
     "observe_screen" -> R.string.tool_observe_screen
     "release_gui" -> R.string.tool_release_gui
     "present_to_user" -> R.string.tool_present_to_user

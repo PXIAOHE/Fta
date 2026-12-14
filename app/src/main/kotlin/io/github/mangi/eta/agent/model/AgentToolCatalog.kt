@@ -62,6 +62,11 @@ internal object AgentToolCatalog {
                 AgentTerminalToolCatalog.appendTo(tools)
                 AgentFileToolCatalog.appendTo(tools)
             }
+            // 减工具第四批（领域化）：device_info / device_control 替换 22 个设备工具。
+            // 必须放在 AgentDeviceToolCatalog.appendTo 之后 —— 它会把 get_setting / set_device_state /
+            // inspect_app 等旧工具重新加回清单，提前剔除等于白剔（1.2.11 首次验证即栽在这）。
+            AgentDeviceConsolidatedToolCatalog.removeConsolidated(tools)
+            AgentDeviceConsolidatedToolCatalog.appendTo(tools)
         }).let { projected ->
             if (disabledTools.isEmpty()) {
                 projected
