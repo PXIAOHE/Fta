@@ -117,14 +117,15 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Computer
-import top.yukonga.miuix.kmp.icon.glass.GlobalVpn
-import top.yukonga.miuix.kmp.icon.glass.More
-import top.yukonga.miuix.kmp.icon.glass.NewMessage
-import top.yukonga.miuix.kmp.icon.glass.Sidebar
-import top.yukonga.miuix.kmp.icon.glass.VolumeOff
-import top.yukonga.miuix.kmp.icon.glass.VolumeUp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import top.yukonga.miuix.kmp.icon.symbol.Sidebar
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 
 /**
  * Agent App 统一壳层。
@@ -543,11 +544,10 @@ private fun HomeMiuixTopBar(
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
     var backgroundCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val progressiveBackdrop = if (progressiveSource != null) {
-        rememberLayerBackdrop {
+        rememberLayerBackdrop(onDrawUnderlay = {
             val coordinates = backgroundCoordinates?.takeIf { it.isAttached }
             with(progressiveSource) { drawBackdrop(this@rememberLayerBackdrop, coordinates) }
-            drawContent()
-        }
+        })
     } else {
         null
     }
@@ -584,7 +584,7 @@ private fun HomeMiuixTopBar(
                 backdrop = buttonBackdrop,
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Glass.Sidebar,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Sidebar),
                     modifier = Modifier.size(28.dp),
                     tint = MiuixTheme.colorScheme.onSurface,
                     contentDescription = stringResource(R.string.action_conversation_history),
@@ -660,7 +660,7 @@ private fun FlatHomeTopBar(
                 palette = palette,
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Glass.Sidebar,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Sidebar),
                     modifier = Modifier.size(22.dp),
                     tint = palette.textPrimary,
                     contentDescription = null,
@@ -729,7 +729,7 @@ private fun TopBarOverflowMenu(
 
     val moreIcon: @Composable () -> Unit = {
         Icon(
-            imageVector = MiuixIcons.Glass.More,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.More),
             modifier = Modifier
                 .size(if (flat) 22.dp else 28.dp)
                 .glassPopupAnchorContent(moreAnchor),
@@ -750,7 +750,7 @@ private fun TopBarOverflowMenu(
             palette = flatPalette,
         ) {
             Icon(
-                imageVector = MiuixIcons.Glass.More,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.More),
                 modifier = Modifier
                     .size(22.dp)
                     .glassPopupAnchorContent(moreAnchor),
@@ -781,7 +781,7 @@ private fun TopBarOverflowMenu(
                 backdrop = overlayBackdrop,
                 anchorContent = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.More,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.More),
                         contentDescription = null,
                         modifier = Modifier.size(28.dp),
                         tint = MiuixTheme.colorScheme.onSurface,
@@ -790,7 +790,7 @@ private fun TopBarOverflowMenu(
             ) {
                 GlassPopupItem(
                     text = newConversationText,
-                    icon = MiuixIcons.Glass.NewMessage,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.NewMessage),
                     onClick = {
                         showMenu = false
                         onNewConversation()
@@ -798,7 +798,7 @@ private fun TopBarOverflowMenu(
                 )
                 GlassPopupItem(
                     text = chatOnlyText,
-                    icon = MiuixIcons.Glass.NewMessage,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.NewMessage),
                     onClick = {
                         showMenu = false
                         onNewChatOnlyConversation()
@@ -806,7 +806,7 @@ private fun TopBarOverflowMenu(
                 )
                 GlassPopupItem(
                     text = openTerminalText,
-                    icon = MiuixIcons.Glass.Computer,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Computer),
                     onClick = {
                         showMenu = false
                         onOpenTerminal()
@@ -814,7 +814,7 @@ private fun TopBarOverflowMenu(
                 )
                 GlassPopupItem(
                     text = openBrowserText,
-                    icon = MiuixIcons.Glass.GlobalVpn,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
                     onClick = {
                         showMenu = false
                         onOpenBrowser()
@@ -823,7 +823,7 @@ private fun TopBarOverflowMenu(
                 if (hasSpeechPlayback) {
                     GlassPopupItem(
                         text = autoReadText,
-                        icon = if (autoReadEnabled) MiuixIcons.Glass.VolumeUp else MiuixIcons.Glass.VolumeOff,
+                        icon = if (autoReadEnabled) rememberSymbolVector(MiuixIcons.Symbol.VolumeUp) else rememberSymbolVector(MiuixIcons.Symbol.VolumeOff),
                         onClick = {
                             showMenu = false
                             speechSettings?.let { current ->
