@@ -1557,7 +1557,7 @@ private fun ConversationHistoryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // 第二行右侧信息簇：「角色名 · 日期 时间」贴右对齐，左侧留白。
+                // 第二行信息簇：「角色名 · 日期 时间」与标题左端对齐。
                 // 角色名与标题同名（尚未发起首轮对话的角色会话）时只显示时间。
                 val metaName = conversation.characterName?.takeIf { it != title }
                 val metaTime = if (conversation.updatedAtMillis > 0L) {
@@ -1582,7 +1582,7 @@ private fun ConversationHistoryRow(
                             .fillMaxWidth()
                             .padding(top = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.Start,
                     ) {
                         if (metaName != null) {
                             Text(
@@ -1591,7 +1591,6 @@ private fun ConversationHistoryRow(
                                 color = summaryColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(Modifier.width(6.dp))
                         }

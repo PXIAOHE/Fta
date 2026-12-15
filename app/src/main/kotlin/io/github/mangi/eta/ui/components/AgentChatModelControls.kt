@@ -66,6 +66,9 @@ internal fun AgentContextUsageButton(
     // 控件底边到窗口底部的距离 = 它下方仍被输入栏占用的高度。
     // 不测量的话浮层会固定向上展开并压住输入框（真机反馈的现象）。
     var bottomInsetPx by remember { mutableIntStateOf(0) }
+    // 锚点必须是「圆环本身」，不能用整行 Box：Box 高度跟着输入区一起撑大，
+    // 量出来的 bottom 落在输入框底边之下，浮层就悬在输入框上方老大一截（真机反馈）。
+    var ringBounds by remember { mutableStateOf(androidx.compose.ui.unit.IntRect.Zero) }
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
     // 浮层打开时圆环自身让位：锚点不消失，浮层就只能靠「向上展开」避开它，
     // 而向上空间不够时又会压回输入区。由浮层接管视觉，隐藏锚点即可根治。
@@ -74,16 +77,15 @@ internal fun AgentContextUsageButton(
     val ringSize = if (compact) 12.dp else 16.dp
     val ringStroke = if (compact) 1.4.dp else 1.8.dp
     val hitSize = if (compact) 18.dp else ChatInputControlHitSize
-    Box(
-        modifier = modifier.onGloballyPositioned { coordinates ->
-            val bottom = coordinates.boundsInWindow().bottom
-            bottomInsetPx = (windowHeightPx - bottom).toInt().coerceAtLeast(0)
-        },
-    ) {
+    Box(modifier = modifier) {
         IconButton(
             onClick = { showPopover = !showPopover },
             minWidth = hitSize,
             minHeight = hitSize,
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                ringBounds = coordinates.boundsInWindow()
+                bottomInsetPx = (windowHeightPx - ringBounds.bottom).toInt().coerceAtLeast(0)
+            },
         ) {
             // 只读状态位，不做成按钮胶囊：它夹在有底的操作键之间，
             // 加了底会变成一排里的额外标签；命中区与其它键一致即可。
@@ -107,6 +109,7 @@ internal fun AgentContextUsageButton(
                 summaryText = summary,
                 detailText = detail,
                 bottomInsetPx = bottomInsetPx,
+                anchorRect = ringBounds.takeIf { it != androidx.compose.ui.unit.IntRect.Zero },
                 onAnchorVisibilityChange = { anchorVisible = !it },
                 canCompact = canCompact,
                 onCompact = onCompact,

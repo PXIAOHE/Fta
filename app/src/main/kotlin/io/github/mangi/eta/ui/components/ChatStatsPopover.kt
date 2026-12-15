@@ -220,6 +220,8 @@ internal fun ContextUsageStatsPopoverPopup(
     bottomInsetPx: Int = 0,
     /** 由父级置位：浮层出现期间把锚点临时藏掉，popup 自身即替代它，视觉上不跳。 */
     onAnchorVisibilityChange: (Boolean) -> Unit = {},
+    /** 触发浮层的圆环矩形；给了就按它反推位置，不再靠 anchorBounds。 */
+    anchorRect: IntRect? = null,
 ) {
     val stats = usage.sessionStats
     val cacheHit = if (stats.promptTokens > 0 && stats.cachedTokens > 0) {
@@ -239,6 +241,7 @@ internal fun ContextUsageStatsPopoverPopup(
         bottomInsetPx = bottomInsetPx,
         onDismissed = { onAnchorVisibilityChange(false) },
         onAttach = { onAnchorVisibilityChange(true) },
+        anchorRect = anchorRect,
     ) {
         StatsSectionHeader(
             icon = ChatActionIcons.Database,
@@ -437,6 +440,8 @@ internal fun ChatStatsPopoverPopup(
     onAttach: () -> Unit = {},
     onDismissed: () -> Unit = {},
     anchorHidden: Boolean = true,
+    /** 触发浮层的圆环矩形（窗口坐标）。比 anchorBounds 精确：锚点被隐藏后仍可用。 */
+    anchorRect: IntRect? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -448,8 +453,8 @@ internal fun ChatStatsPopoverPopup(
     val maxCardHeight = with(density) {
         (((windowHeightPx - imeBottomPx) * 0.92f - anchorBandPx).coerceAtLeast(160f)).toDp()
     }
-    val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden) {
-        StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden)
+    val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect) {
+        StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect)
     }
     DisposableEffect(Unit) {
         onAttach()
@@ -673,6 +678,8 @@ private class StatsPopoverPositionProvider(
     private val bottomSafeInsetPx: Int = 0,
     /** 锚点已让位：按「窗口底部 − bottomSafeInsetPx」反推卡片底边，等价于隐藏前的位置。 */
     private val anchorHidden: Boolean = false,
+    /** 触发浮层的圆环矩形；非空时以它的底边为锚点，紧贴现成位置。 */
+    private val anchorRect: IntRect? = null,
 ) : PopupPositionProvider {
     private val marginPx = with(density) { 12.dp.roundToPx() }
     private val verticalGapPx = with(density) { 8.dp.roundToPx() }
@@ -694,11 +701,23 @@ private class StatsPopoverPositionProvider(
 
         val usableBottom = (windowSize.height - imeBottomPx - bottomSafeInsetPx - marginPx)
             .coerceAtLeast(marginPx)
+        anchorRect?.let { rect ->
+            // 圆环底边 = 真正该贴住的位置：往下一行就是输入行，间距只留 verticalGap。
+            val aboveY = rect.top - popupContentSize.height - verticalGapPx
+            val belowY = rect.bottom + verticalGapPx
+            val limitTop = marginPx
+            val y = when {
+                belowY + popupContentSize.height <= usableBottom -> belowY
+                aboveY >= limitTop -> aboveY
+                else -> (usableBottom - popupContentSize.height).coerceAtLeast(limitTop)
+            }
+            return IntOffset(x, y)
+        }
+
         if (anchorHidden) {
             val bottomLimit = (windowSize.height - imeBottomPx - bottomSafeInsetPx - verticalGapPx)
                 .coerceAtLeast(marginPx)
-            val anchorTopY = bottomLimit + verticalGapPx
-            val aboveY = anchorTopY - popupContentSize.height - verticalGapPx
+            val aboveY = bottomLimit - popupContentSize.height - verticalGapPx
             val belowY = bottomLimit + verticalGapPx
             val y = when {
                 belowY + popupContentSize.height <= usableBottom -> belowY
