@@ -394,7 +394,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             installedBunVersion.takeIf { it.isNotBlank() }?.let { "BUN $it" }
                                 ?: "BUN 未安装",
                         ).joinToString(" · ") + "\n" +
-                            "API ${current.apiPort} · 管理中心 ${current.webPort}\n" +
                             MagpiePaths.root(),
                     ) { pickParentDir(uiContext) }
                     EtaPreferenceDivider()
@@ -984,7 +983,6 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             installedBunVersion.takeIf { it.isNotBlank() }?.let { "BUN $it" }
                                 ?: "BUN 未安装",
                         ).joinToString(" · ") + "\n" +
-                            "API ${current?.apiPort} · 管理中心 ${current?.webPort}\n" +
                             MagpiePaths.root(),
                         onClick = { pickParentDir(uiContext) })
                 }
