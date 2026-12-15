@@ -87,6 +87,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     // 「已安装」行要显示模块包版本（module.prop 的 version=），
     // status.version 只是网关二进制版本（0.1.x），两者不同。
     var installedModuleVersion by remember { mutableStateOf("") }
+    var installedBunVersion by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
     var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
@@ -118,6 +119,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             status = current
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
+                installedBunVersion = MagpieInstaller.installedBunVersion()
             }
             if (!installSeeded) {
                 showInstall = !current.installed
@@ -387,11 +389,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaArrowPreference(
                         title = "已安装（App 模式）",
                         summary = listOfNotNull(
-                            current.version.takeIf { it.isNotBlank() }?.let { "v$it" },
                             installedModuleVersion.takeIf { it.isNotBlank() }?.let { "模块包 v${it.removePrefix("v")}" },
-                            "API ${current.apiPort} · 管理中心 ${current.webPort}",
-                            MagpiePaths.root(),
-                        ).joinToString(" · "),
+                            current.version.takeIf { it.isNotBlank() }?.let { "网关 $it" },
+                            installedBunVersion.takeIf { it.isNotBlank() }?.let { "BUN $it" }
+                                ?: "BUN 未安装",
+                        ).joinToString(" · ") + "\n" +
+                            "API ${current.apiPort} · 管理中心 ${current.webPort} · ${MagpiePaths.root()}",
                     ) { pickParentDir(uiContext) }
                     EtaPreferenceDivider()
                     EtaArrowPreference(
@@ -736,6 +739,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     // 「已安装」行要显示模块包版本（module.prop 的 version=），
     // status.version 只是网关二进制版本（0.1.x），两者不同。
     var installedModuleVersion by remember { mutableStateOf("") }
+    var installedBunVersion by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
     var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
@@ -764,6 +768,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             status = current
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
+                installedBunVersion = MagpieInstaller.installedBunVersion()
             }
             if (!installSeeded) {
                 showInstall = !current.installed
@@ -973,11 +978,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 item {
                     CouiPreference(title = "已安装（App 模式）",
                         summary = listOfNotNull(
-                            current?.version?.takeIf { it.isNotBlank() }?.let { "v$it" },
                             installedModuleVersion.takeIf { it.isNotBlank() }?.let { "模块包 v${it.removePrefix("v")}" },
-                            "API ${current?.apiPort} · 管理中心 ${current?.webPort}",
-                            MagpiePaths.root(),
-                        ).joinToString(" · "),
+                            current?.version?.takeIf { it.isNotBlank() }?.let { "网关 $it" },
+                            installedBunVersion.takeIf { it.isNotBlank() }?.let { "BUN $it" }
+                                ?: "BUN 未安装",
+                        ).joinToString(" · ") + "\n" +
+                            "API ${current?.apiPort} · 管理中心 ${current?.webPort} · ${MagpiePaths.root()}",
                         onClick = { pickParentDir(uiContext) })
                 }
                 item {

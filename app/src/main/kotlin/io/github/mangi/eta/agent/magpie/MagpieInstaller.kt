@@ -90,6 +90,21 @@ internal object MagpieInstaller {
         return result.stdout.substringAfter("=", "").trim()
     }
 
+    /**
+     * 已装 BUN 版本：从 magpie 自管运行时目录取目录名。
+     * App 模式下 bun 落在 `data/.config/magpie/runtimes/bun/<ver>/magpie-bun`；
+     * 没装过则返回空串（界面显示「BUN 未安装」）。
+     */
+    suspend fun installedBunVersion(): String {
+        val root = MagpiePaths.root()
+        val result = run(
+            "ls -d $root/data/.config/magpie/runtimes/bun/*/ 2>/dev/null | sed 's#/##;$s#$#' | tail -1",
+            8_000L,
+        )
+        val dir = result.stdout.trim().trimEnd('/')
+        return if (dir.isEmpty()) "" else dir.substringAfterLast('/')
+    }
+
     /** 读远端 update.json；直连失败再走镜像。 */
     suspend fun latestVersion(): String? = withContext(Dispatchers.IO) {
         val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext null
