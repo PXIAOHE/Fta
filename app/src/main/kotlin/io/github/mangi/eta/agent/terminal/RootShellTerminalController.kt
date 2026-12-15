@@ -572,14 +572,23 @@ internal class RootShellTerminalController(
             .toString()
     }
 
-    fun fileTool(name: String, args: JSONObject): String {
-        return try {
+    fun fileTool(name: String, args: JSONObject): String = fileToolResult(name, args).content
+
+    /**
+     * 文件工具带结构化摘要的版本：把 [io.github.mangi.eta.agent.terminal.files.FileActivityPayload]
+     * 编码进 `ToolResult.command`，聊天时间线据此渲染「读了哪个文件、改了几行、diff 长什么样」。
+     */
+    fun fileToolResult(name: String, args: JSONObject): AgentModelClient.ToolResult {
+        var payloadCommand: String? = null
+        val content = try {
             val environment = normalizeEnvironment(args.optString("environment", "android"))
             val rootfsPath = rootfsPathFor(environment)
             val identity = args.optString("identity").ifBlank {
                 defaultIdentity(environment)
             }.let(::normalizeIdentity)
-            environmentPreflight(identity, environment, rootfsPath)?.let { return it }
+            environmentPreflight(identity, environment, rootfsPath)?.let {
+                return AgentModelClient.ToolResult(it)
+            }
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
             fun checkActive() {
                 if (processSupervisor.isClosing) throw FileToolException("CANCELLED", "文件操作已取消")
@@ -616,7 +625,9 @@ internal class RootShellTerminalController(
                     )
                 }
             }
-            FileToolDispatcher.execute(backend, name, args)
+            val detailed = FileToolDispatcher.executeDetailed(backend, name, args)
+            payloadCommand = detailed.activityPayload?.encodeForWire()
+            detailed.content
         } catch (failure: FileToolException) {
             errorJson(failure.code, failure.message ?: "文件操作失败")
         } catch (_: IllegalArgumentException) {
@@ -629,6 +640,7 @@ internal class RootShellTerminalController(
         } catch (_: java.io.IOException) {
             errorJson("FILE_IO_ERROR", "文件环境不可访问")
         }
+        return AgentModelClient.ToolResult(content = content, command = payloadCommand)
     }
 
     private fun normalizeIdentity(identity: String): String {

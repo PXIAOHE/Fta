@@ -104,6 +104,14 @@ internal class AgentTraceFormatter {
                 else -> "启动应用"
             }
             "present" -> if (toolAction(toolCall.argumentsJson, "show") == "release") "释放操作权" else "投屏给用户"
+            "device_info" -> "读取设备状态"
+            "device_control" -> "修改设备状态"
+            "calendar" -> "日历日程"
+            "alarm" -> "闹钟与计时器"
+            "note" -> "便签"
+            "personal_search" -> "个人数据检索"
+            "personal_activity" -> "个人活动统计"
+            "read_credentials" -> "读取凭据或日志"
             "read_image" -> AppStrings.get(R.string.trace_arg_read_image, "查看图片")
             ImageGenToolCatalog.TOOL_NAME -> summarizeImageGenArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
@@ -150,6 +158,11 @@ internal class AgentTraceFormatter {
             SubagentActivitySnapshot.initialFromArguments(toolCall.argumentsJson)?.encodeForWire()
         } else if (toolCall.name == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageActivityPayload.initialFromArguments(toolCall.argumentsJson)?.encode()
+        } else if (toolCall.name in AgentFileToolCatalog.names) {
+            // 文件工具：先投影路径/参数，执行结束后由 ToolResult.command 覆盖成带 diff 的完整载荷。
+            io.github.mangi.eta.agent.terminal.files.FileActivityPayload
+                .initialFromArguments(toolCall.name, toolCall.argumentsJson)
+                ?.encodeForWire()
         } else if (toolCall.name in AgentTerminalToolCatalog.names || toolCall.name == "run_command") {
             runCatching {
                 JSONObject(toolCall.argumentsJson)

@@ -51,6 +51,10 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
+import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
+import io.github.mangi.eta.ui.components.chat.FileActivityInlineCard
+import io.github.mangi.eta.ui.components.chat.FileActivitySheet
+import io.github.mangi.eta.ui.components.chat.rememberFileActivityRowPresentation
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
 import io.github.mangi.eta.ui.components.chat.ArchivedTaskListWorkRow
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
@@ -144,6 +148,7 @@ internal fun ToolActivityRow(
         return
     }
     var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
+    var showFileSheet by rememberSaveable(message.id) { mutableStateOf(false) }
     val onExpandItem = LocalOnChatItemExpand.current
     // 只有「当前浏览器」条目订阅实时会话快照，避免每个工具行都跟随快照重组。
     val browser = LocalAgentBrowserSession.current
@@ -153,8 +158,20 @@ internal fun ToolActivityRow(
         null
     }
     val failed = message.status == ToolActivityStatusUi.Failed
-    val title = message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
+    // 文件类工具：命令字段里带结构化摘要（路径 / 行数 / 逐行 diff），优先用它渲染。
+    val filePayload = remember(message.command) { FileActivityPayload.decode(message.command) }
     val outcome = remember(message.status, message.resultSummary) { message.outcomeLine() }
+    val filePresentation = filePayload?.let { payload ->
+        rememberFileActivityRowPresentation(
+            payload = payload,
+            argumentsSummary = message.argumentsSummary,
+            outcome = outcome,
+            running = running,
+            failed = failed,
+        )
+    }
+    val title = filePresentation?.title
+        ?: message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
     val browserLine = browserSnapshot?.let { snapshot ->
         when {
             snapshot.isLoading -> stringResource(R.string.tool_browser_loading, snapshot.progress)
@@ -163,7 +180,7 @@ internal fun ToolActivityRow(
             else -> null
         }
     }
-    val subtitle = browserLine ?: outcome
+    val subtitle = browserLine ?: filePresentation?.subtitle ?: outcome
     // 结果只有一行且已作为结论显示时，展开不会带来新信息，不提供展开入口。
     val resultDetail = message.resultSummary?.trim()?.takeIf { it.isNotEmpty() && it != outcome }
     val hasDetail = !message.command.isNullOrBlank() ||
@@ -247,13 +264,32 @@ internal fun ToolActivityRow(
             enter = ExpandDownEnter,
             exit = CollapseUpExit,
         ) {
-            ToolActivityDetail(
-                message = message,
-                browserSnapshot = browserSnapshot,
-                showBrowserShortcut = showBrowserShortcut,
-                onOpenBrowser = onOpenBrowser,
-            )
+            if (filePayload != null) {
+                FileActivityInlineCard(
+                    payload = filePayload,
+                    failed = failed,
+                    failureSummary = resultDetail ?: outcome,
+                    onOpenFull = { showFileSheet = true },
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp, end = 4.dp),
+                )
+            } else {
+                ToolActivityDetail(
+                    message = message,
+                    browserSnapshot = browserSnapshot,
+                    showBrowserShortcut = showBrowserShortcut,
+                    onOpenBrowser = onOpenBrowser,
+                )
+            }
         }
+    }
+
+    if (filePayload != null && filePresentation != null) {
+        FileActivitySheet(
+            show = showFileSheet,
+            payload = filePayload,
+            title = filePresentation.sheetTitle,
+            onDismiss = { showFileSheet = false },
+        )
     }
 }
 

@@ -1,5 +1,9 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.agent.terminal.files.FileActivityDiff
+import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
+import io.github.mangi.eta.agent.terminal.files.FileToolExecutionResult
+
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.file.AccessDeniedException
@@ -130,7 +134,18 @@ internal class AgentFileOperations(
         newText: String,
         replaceAll: Boolean = false,
         expectedRevision: String? = null,
-    ): String = fileToolOperation("edit_file") {
+    ): String = editFileDetailed(path, oldText, newText, replaceAll, expectedRevision).content
+
+    /** 与 [editFile] 同逻辑，另外算一份带真实行号的 diff 供聊天时间线展示。 */
+    fun editFileDetailed(
+        path: String,
+        oldText: String,
+        newText: String,
+        replaceAll: Boolean = false,
+        expectedRevision: String? = null,
+    ): FileToolExecutionResult {
+        var activityPayload: FileActivityPayload? = null
+        val content = fileToolOperation("edit_file") {
         if (oldText.isEmpty()) throw FileToolException("EMPTY_MATCH", "old_text 不能为空；创建文件请使用 write_file")
         encodeBounded(oldText)
         encodeBounded(newText)
@@ -164,8 +179,13 @@ internal class AgentFileOperations(
         val sha256 = MessageDigest.getInstance("SHA-256").digest(originalBytes)
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val result = backend.write(stat.path, replacement, append = false, expectedRevision = stat.revision, expectedSha256 = sha256)
-        base("edit_file").put("path", result.stat.path).put("revision", result.stat.revision)
+        val json = base("edit_file").put("path", result.stat.path).put("revision", result.stat.revision)
             .put("replacements", count).put("bytes_written", replacement.size).put("atomic", result.atomic)
+        val diff = FileActivityDiff.computeEditDiff(original, oldText, newText, replaceAll)
+        activityPayload = FileActivityPayload.fromEditResult(json, diff)
+        json
+        }
+        return FileToolExecutionResult(content = content, activityPayload = activityPayload)
     }
 
     fun globFiles(path: String, pattern: String, limit: Int = 80, cursor: String? = null, includeHidden: Boolean = false): String =
