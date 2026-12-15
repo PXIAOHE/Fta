@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -221,7 +222,7 @@ internal fun ContextUsageStatsPopoverPopup(
     /** 由父级置位：浮层出现期间把锚点临时藏掉，popup 自身即替代它，视觉上不跳。 */
     onAnchorVisibilityChange: (Boolean) -> Unit = {},
     /** 触发浮层的圆环矩形；给了就按它反推位置，不再靠 anchorBounds。 */
-    anchorRect: IntRect? = null,
+    anchorRect: Rect? = null,
 ) {
     val stats = usage.sessionStats
     val cacheHit = if (stats.promptTokens > 0 && stats.cachedTokens > 0) {
@@ -441,7 +442,7 @@ internal fun ChatStatsPopoverPopup(
     onDismissed: () -> Unit = {},
     anchorHidden: Boolean = true,
     /** 触发浮层的圆环矩形（窗口坐标）。比 anchorBounds 精确：锚点被隐藏后仍可用。 */
-    anchorRect: IntRect? = null,
+    anchorRect: Rect? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -679,7 +680,7 @@ private class StatsPopoverPositionProvider(
     /** 锚点已让位：按「窗口底部 − bottomSafeInsetPx」反推卡片底边，等价于隐藏前的位置。 */
     private val anchorHidden: Boolean = false,
     /** 触发浮层的圆环矩形；非空时以它的底边为锚点，紧贴现成位置。 */
-    private val anchorRect: IntRect? = null,
+    private val anchorRect: Rect? = null,
 ) : PopupPositionProvider {
     private val marginPx = with(density) { 12.dp.roundToPx() }
     private val verticalGapPx = with(density) { 8.dp.roundToPx() }
@@ -703,8 +704,8 @@ private class StatsPopoverPositionProvider(
             .coerceAtLeast(marginPx)
         anchorRect?.let { rect ->
             // 圆环底边 = 真正该贴住的位置：往下一行就是输入行，间距只留 verticalGap。
-            val aboveY = rect.top - popupContentSize.height - verticalGapPx
-            val belowY = rect.bottom + verticalGapPx
+            val aboveY = rect.top.toInt() - popupContentSize.height - verticalGapPx
+            val belowY = rect.bottom.toInt() + verticalGapPx
             val limitTop = marginPx
             val y = when {
                 belowY + popupContentSize.height <= usableBottom -> belowY

@@ -68,7 +68,7 @@ internal fun AgentContextUsageButton(
     var bottomInsetPx by remember { mutableIntStateOf(0) }
     // 锚点必须是「圆环本身」，不能用整行 Box：Box 高度跟着输入区一起撑大，
     // 量出来的 bottom 落在输入框底边之下，浮层就悬在输入框上方老大一截（真机反馈）。
-    var ringBounds by remember { mutableStateOf(androidx.compose.ui.unit.IntRect.Zero) }
+    var ringBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
     // 浮层打开时圆环自身让位：锚点不消失，浮层就只能靠「向上展开」避开它，
     // 而向上空间不够时又会压回输入区。由浮层接管视觉，隐藏锚点即可根治。
@@ -109,7 +109,7 @@ internal fun AgentContextUsageButton(
                 summaryText = summary,
                 detailText = detail,
                 bottomInsetPx = bottomInsetPx,
-                anchorRect = ringBounds.takeIf { it != androidx.compose.ui.unit.IntRect.Zero },
+                anchorRect = ringBounds.takeIf { it != androidx.compose.ui.geometry.Rect.Zero },
                 onAnchorVisibilityChange = { anchorVisible = !it },
                 canCompact = canCompact,
                 onCompact = onCompact,
