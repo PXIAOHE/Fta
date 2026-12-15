@@ -79,6 +79,45 @@ internal object ConversationTimeLabels {
         return formatPattern("$datePattern $timePattern", timestampMillis, locale, timeZone)
     }
 
+    /**
+     * 只取时钟：`HH:mm` / `h:mm a`。
+     *
+     * 会话行第二行把「角色名 + 日期」放在一起了，日期部分由 [rowLabel] 之外的地方给，
+     * 这里补一个纯时间标签，避免同一行重复两次日期。
+     */
+    fun clockLabel(
+        timestampMillis: Long,
+        locale: Locale = Locale.getDefault(),
+        timeZone: TimeZone = TimeZone.getDefault(),
+        use24HourClock: Boolean = true,
+        emptyLabel: String = "",
+    ): String {
+        if (timestampMillis <= 0L) return emptyLabel
+        return formatPattern(
+            if (use24HourClock) "HH:mm" else "h:mm a",
+            timestampMillis,
+            locale,
+            timeZone,
+        )
+    }
+
+    /** 会话行用：`M月d日`（跨年补年份），只到日期。 */
+    fun dayLabel(
+        timestampMillis: Long,
+        nowMillis: Long = System.currentTimeMillis(),
+        locale: Locale = Locale.getDefault(),
+        timeZone: TimeZone = TimeZone.getDefault(),
+        emptyLabel: String = "",
+    ): String {
+        if (timestampMillis <= 0L) return emptyLabel
+        val pattern = if (sameYear(timestampMillis, nowMillis, locale, timeZone)) {
+            dateOnlyPattern(locale)
+        } else {
+            yearDatePattern(locale)
+        }
+        return formatPattern(pattern, timestampMillis, locale, timeZone)
+    }
+
     private fun dateOnlyPattern(locale: Locale): String = when (locale.language) {
         Locale.CHINESE.language -> "M月d日"
         Locale.JAPANESE.language -> "M月d日"

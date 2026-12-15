@@ -1557,41 +1557,60 @@ private fun ConversationHistoryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // 标题与角色名相同（如尚未发起首轮对话的角色会话）时不再重复第二行。
-                conversation.characterName?.takeIf { it != title }?.let { name ->
-                    Text(
-                        text = name,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
-                        color = summaryColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                // 第二行右侧信息簇：「角色名 · 日期 时间」贴右对齐，左侧留白。
+                // 角色名与标题同名（尚未发起首轮对话的角色会话）时只显示时间。
+                val metaName = conversation.characterName?.takeIf { it != title }
+                val metaTime = if (conversation.updatedAtMillis > 0L) {
+                    val locale = LocalConfiguration.current.locales[0]
+                    val use24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+                    remember(conversation.updatedAtMillis, locale, use24Hour) {
+                        "${ConversationTimeLabels.dayLabel(
+                            timestampMillis = conversation.updatedAtMillis,
+                            locale = locale,
+                        )} ${ConversationTimeLabels.clockLabel(
+                            timestampMillis = conversation.updatedAtMillis,
+                            locale = locale,
+                            use24HourClock = use24Hour,
+                        )}"
+                    }
+                } else {
+                    null
+                }
+                if (metaName != null || metaTime != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        if (metaName != null) {
+                            Text(
+                                text = metaName,
+                                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                                color = summaryColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        if (metaTime != null) {
+                            Text(
+                                text = metaTime,
+                                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                                color = summaryColor.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
                 }
                 conversation.runStatus?.let { status ->
                     Text(
                         text = status,
                         style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
                         color = accentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                // 行内时间统一带日期：分组标题已表达大范围，这里要的是「哪一天 + 几点」。
-                if (conversation.updatedAtMillis > 0L) {
-                    val locale = LocalConfiguration.current.locales[0]
-                    val use24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-                    Text(
-                        text = remember(conversation.updatedAtMillis, locale, use24Hour) {
-                            ConversationTimeLabels.rowLabel(
-                                timestampMillis = conversation.updatedAtMillis,
-                                locale = locale,
-                                use24HourClock = use24Hour,
-                            )
-                        },
-                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-                        color = summaryColor.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
