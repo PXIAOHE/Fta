@@ -92,6 +92,10 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var updateCheckedAt by remember { mutableStateOf("") }
     var updating by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf<MagpieUpdater.DownloadProgress?>(null) }
+    // 模块包更新（脚本/webroot/补丁改了但 bin 没动的情况，本体检查看不出来）
+    var moduleInfo by remember { mutableStateOf<MagpieUpdater.ModuleInfo?>(null) }
+    var moduleBusy by remember { mutableStateOf(false) }
+    var moduleCheckedAt by remember { mutableStateOf("") }
     var round by remember { mutableStateOf(0) }
     var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
 
@@ -116,6 +120,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (current.installed && updateInfo == null) {
                 updateInfo = MagpieUpdater.check(current.version)
                 updateCheckedAt = nowLabel()
+            }
+            if (current.installed && moduleInfo == null && !moduleBusy) {
+                moduleBusy = true
+                moduleInfo = MagpieUpdater.checkModule(current.version)
+                moduleCheckedAt = nowLabel()
+                moduleBusy = false
             }
             if (!current.installed) updateInfo = null
         } finally {
@@ -230,6 +240,26 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
     }
 
+    fun checkModuleUpdate() {
+        if (moduleBusy) return
+        moduleBusy = true
+        scope.launch {
+            val info = MagpieUpdater.checkModule(status?.version.orEmpty())
+            moduleInfo = info
+            moduleCheckedAt = nowLabel()
+            moduleBusy = false
+            Toast.makeText(
+                context,
+                when {
+                    info.error != null -> info.error
+                    info.hasUpdate -> "模块包可更新：${info.local} → ${info.remote}"
+                    else -> "模块包已是最新（${info.local}）"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     MiuixScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         // ── 状态卡（常驻）
         item(key = "status-card") {
@@ -331,6 +361,32 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         title = "重新安装（覆盖）",
                         summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB",
                     ) { install() }
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        endActions = {
+                            if (moduleInfo?.hasUpdate == true) {
+                                StatusDot(Color(0xFFFFCC00), Modifier.padding(start = 8.dp))
+                            } else if (moduleInfo != null && moduleInfo?.error == null) {
+                                StatusDot(Color(0xFF34C759), Modifier.padding(start = 8.dp))
+                            }
+                        },
+                        title = if (moduleInfo?.hasUpdate == true) {
+                            "模块包可更新到 ${moduleInfo?.remote}"
+                        } else {
+                            "检查模块包更新"
+                        },
+                        summary = when {
+                            moduleBusy -> "正在查模块包版本…"
+                            moduleInfo?.error != null -> moduleInfo?.error ?: ""
+                            moduleInfo == null -> "点一下查 mariusarva/magpie 的 update.json（含脚本、webroot、补丁）"
+                            moduleInfo?.hasUpdate == true ->
+                                "本地 ${moduleInfo?.local} · 上游 ${moduleInfo?.remote}，点一下覆盖安装"
+                            else -> "已是最新（${moduleInfo?.local}）"
+                        } + (if (moduleCheckedAt.isNotBlank() && !moduleBusy) " · 上次检查 $moduleCheckedAt" else ""),
+                        onClick = {
+                            if (moduleInfo?.hasUpdate == true) install() else checkModuleUpdate()
+                        },
+                    )
                 } else {
                     EtaArrowPreference(
                         title = "在线安装（App 模式）",
@@ -619,6 +675,10 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var updateCheckedAt by remember { mutableStateOf("") }
     var updating by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf<MagpieUpdater.DownloadProgress?>(null) }
+    // 模块包更新（脚本/webroot/补丁改了但 bin 没动的情况，本体检查看不出来）
+    var moduleInfo by remember { mutableStateOf<MagpieUpdater.ModuleInfo?>(null) }
+    var moduleBusy by remember { mutableStateOf(false) }
+    var moduleCheckedAt by remember { mutableStateOf("") }
     var round by remember { mutableStateOf(0) }
     var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
     var installSeeded by remember { mutableStateOf(false) }
@@ -640,6 +700,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (current.installed && updateInfo == null) {
                 updateInfo = MagpieUpdater.check(current.version)
                 updateCheckedAt = nowLabel()
+            }
+            if (current.installed && moduleInfo == null && !moduleBusy) {
+                moduleBusy = true
+                moduleInfo = MagpieUpdater.checkModule(current.version)
+                moduleCheckedAt = nowLabel()
+                moduleBusy = false
             }
             if (!current.installed) updateInfo = null
         } finally {
@@ -738,6 +804,26 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
     }
 
+    fun checkModuleUpdate() {
+        if (moduleBusy) return
+        moduleBusy = true
+        scope.launch {
+            val info = MagpieUpdater.checkModule(status?.version.orEmpty())
+            moduleInfo = info
+            moduleCheckedAt = nowLabel()
+            moduleBusy = false
+            Toast.makeText(
+                context,
+                when {
+                    info.error != null -> info.error
+                    info.hasUpdate -> "模块包可更新：${info.local} → ${info.remote}"
+                    else -> "模块包已是最新（${info.local}）"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     val current = status
     CouiScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         CouiPreferenceGroup {
@@ -794,6 +880,33 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 item {
                     CouiPreference(title = "重新安装（覆盖）",
                         summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB", onClick = { install() })
+                }
+                item {
+                    CouiPreference(
+                        title = if (moduleInfo?.hasUpdate == true) {
+                            "模块包可更新到 ${moduleInfo?.remote}"
+                        } else {
+                            "检查模块包更新"
+                        },
+                        summary = when {
+                            moduleBusy -> "正在查模块包版本…"
+                            moduleInfo?.error != null -> moduleInfo?.error ?: ""
+                            moduleInfo == null -> "点一下查 mariusarva/magpie 的 update.json（含脚本、webroot、补丁）"
+                            moduleInfo?.hasUpdate == true ->
+                                "本地 ${moduleInfo?.local} · 上游 ${moduleInfo?.remote}，点一下覆盖安装"
+                            else -> "已是最新（${moduleInfo?.local}）"
+                        } + (if (moduleCheckedAt.isNotBlank() && !moduleBusy) " · 上次检查 $moduleCheckedAt" else ""),
+                        trailing = {
+                            if (moduleInfo?.hasUpdate == true) {
+                                StatusDot(Color(0xFFFFCC00), Modifier.padding(start = 8.dp))
+                            } else if (moduleInfo != null && moduleInfo?.error == null) {
+                                StatusDot(Color(0xFF34C759), Modifier.padding(start = 8.dp))
+                            }
+                        },
+                        onClick = {
+                            if (moduleInfo?.hasUpdate == true) install() else checkModuleUpdate()
+                        },
+                    )
                 }
             } else {
                 item {

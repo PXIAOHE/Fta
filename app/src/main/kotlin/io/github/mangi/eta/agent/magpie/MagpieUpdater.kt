@@ -32,6 +32,34 @@ internal object MagpieUpdater {
 
     data class DownloadProgress(val downloaded: Long, val total: Long, val percent: Int)
 
+    /**
+     * 模块包（App 模式整包，约 78 MB）的更新检查。
+     *
+     * 本体的 `check()` 只比对 `bin/magpie` 的二进制 tag，模块自己的脚本、webroot、
+     * 补丁改动都不会体现在里面。这里查的是 [MagpieInstaller] 用的同一份 `update.json`，
+     * 本地版本取已装目录 `module.prop` 的 `version=`。
+     */
+    data class ModuleInfo(
+        val local: String = "",
+        val remote: String = "",
+        val hasUpdate: Boolean = false,
+        val error: String? = null,
+    )
+
+    /** 模块包版本比对：本地读 module.prop，远端读 update.json。任一缺失都给出原因而不是「已是最新」。 */
+    suspend fun checkModule(localVersion: String): ModuleInfo = withContext(Dispatchers.IO) {
+        if (localVersion.isBlank()) {
+            return@withContext ModuleInfo(error = "读不到已装模块版本（module.prop 缺 version 行）")
+        }
+        val remote = MagpieInstaller.latestVersion()
+            ?: return@withContext ModuleInfo(local = localVersion, error = "查不到模块包版本（update.json 直连与镜像都失败）")
+        ModuleInfo(
+            local = localVersion.removePrefix("v"),
+            remote = remote.removePrefix("v"),
+            hasUpdate = isNewer(remote.removePrefix("v"), localVersion.removePrefix("v")),
+        )
+    }
+
     /** localVersion 来自 status.json 的 version；远端直连失败再走镜像。 */
     suspend fun check(localVersion: String): Info = withContext(Dispatchers.IO) {
         // 本地版本读不到时不能当成「已是最新」：isNewer 对空串返回 false，
