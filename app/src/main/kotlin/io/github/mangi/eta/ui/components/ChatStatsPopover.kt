@@ -448,12 +448,14 @@ internal fun ChatStatsPopoverPopup(
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
-    // 恢复 v1.2.24 口径：92% 可用高度减去锚点带，比 60% 版高出约 1/3，
-    // 底部仍贴输入栏上方、内部可滚动；用户反馈该版「间距稍大但可用」。
+    // 高度上限取两者较小：92% 可用高度 − 锚点带，和「锚点上方到顶 margin」之间的空间。
+    // 不按后者封顶时，卡片会顶到屏幕最上方、底边反而压回输入栏（真机仍重叠的根因）。
     val anchorBandPx = with(density) { 56.dp.roundToPx() }
-    val maxCardHeight = with(density) {
-        (((windowHeightPx - imeBottomPx) * 0.92f - anchorBandPx).coerceAtLeast(160f)).toDp()
-    }
+    val gapPx = with(density) { 8.dp.roundToPx() }
+    val marginPx = with(density) { 12.dp.roundToPx() }
+    val baseCap = ((windowHeightPx - imeBottomPx) * 0.92f - anchorBandPx).coerceAtLeast(160f)
+    val anchorCap = anchorRect?.let { (it.top - gapPx - marginPx).coerceAtLeast(160f) } ?: Float.MAX_VALUE
+    val maxCardHeight = with(density) { minOf(baseCap, anchorCap).toDp() }
     val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect) {
         StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect)
     }
@@ -703,16 +705,12 @@ private class StatsPopoverPositionProvider(
         val usableBottom = (windowSize.height - imeBottomPx - bottomSafeInsetPx - marginPx)
             .coerceAtLeast(marginPx)
         anchorRect?.let { rect ->
-            // 圆环底边 = 真正该贴住的位置：往下一行就是输入行，间距只留 verticalGap。
-            val aboveY = rect.top.toInt() - popupContentSize.height - verticalGapPx
-            val belowY = rect.bottom.toInt() + verticalGapPx
-            val limitTop = marginPx
-            val y = when {
-                belowY + popupContentSize.height <= usableBottom -> belowY
-                aboveY >= limitTop -> aboveY
-                else -> (usableBottom - popupContentSize.height).coerceAtLeast(limitTop)
-            }
-            return IntOffset(x, y)
+            // 水平居中（不再跟着圆环的 left 偏到一边）；垂直固定在圆环上方，
+            // 高度已按 anchorCap 封顶，所以底边不会压回输入栏。
+            val centeredX = ((windowSize.width - popupContentSize.width) / 2).coerceIn(minX, maxX)
+            val y = (rect.top.toInt() - popupContentSize.height - verticalGapPx)
+                .coerceAtLeast(marginPx)
+            return IntOffset(centeredX, y)
         }
 
         if (anchorHidden) {

@@ -97,14 +97,19 @@ internal object MagpieInstaller {
      */
     suspend fun installedBunVersion(): String {
         val root = MagpiePaths.root()
-        // 注意：shell 命令里不能出现 $s / ${ 这类会被 Kotlin 当模板解析的片段；
-        // 这里不用 sed，直接列目录、取最后一行、再去掉结尾斜杠。
+        // 目录里混着 install-cache（字母序还排在 1.4.5 后面），必须按「纯版本号」过滤，
+        // 不能取 ls 的最后一行。
         val result = run(
-            "ls -d $root/data/.config/magpie/runtimes/bun/*/ 2>/dev/null | tail -1",
+            "ls -1 $root/data/.config/magpie/runtimes/bun 2>/dev/null; " +
+                "ls -1 $root/data/.cache/magpie/bun 2>/dev/null",
             8_000L,
         )
-        val dir = result.stdout.trim().trimEnd('/')
-        return if (dir.isEmpty()) "" else dir.substringAfterLast('/')
+        val versionRegex = Regex("^\\d+(\\.\\d+)*$")
+        return result.stdout.lines()
+            .map { it.trim() }
+            .filter { versionRegex.matches(it) }
+            .maxByOrNull { v -> v.split('.').map { it.toIntOrNull() ?: 0 }.fold(0) { acc, n -> acc * 10000 + n } }
+            .orEmpty()
     }
 
     /** 读远端 update.json；直连失败再走镜像。 */
