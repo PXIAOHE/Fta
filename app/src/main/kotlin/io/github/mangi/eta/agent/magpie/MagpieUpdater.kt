@@ -44,7 +44,27 @@ internal object MagpieUpdater {
         val remote: String = "",
         val hasUpdate: Boolean = false,
         val error: String? = null,
-    )
+        /** 本地已装 BUN 版本；空串 = 未装。 */
+        val bunLocal: String = "",
+        /** 上游 update.json 声明的 BUN 版本；空串 = 上游没写。 */
+        val bunRemote: String = "",
+    ) {
+        /** BUN 只能随模块包更新，所以单独给个标记，界面据此提示。 */
+        val bunHasUpdate: Boolean
+            get() = bunLocal.isNotBlank() && bunRemote.isNotBlank() && isNewerStatic(bunRemote, bunLocal)
+    }
+
+    private fun isNewerStatic(candidate: String, current: String): Boolean {
+        val a = candidate.split(".").mapNotNull { it.toIntOrNull() }
+        val b = current.split(".").mapNotNull { it.toIntOrNull() }
+        if (a.isEmpty() || b.isEmpty()) return false
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
 
     /** 模块包版本比对：本地读 module.prop，远端读 update.json。任一缺失都给出原因而不是「已是最新」。 */
     suspend fun checkModule(): ModuleInfo = withContext(Dispatchers.IO) {
@@ -60,6 +80,8 @@ internal object MagpieUpdater {
             local = moduleVersion.removePrefix("v"),
             remote = remote.removePrefix("v"),
             hasUpdate = isNewer(remote.removePrefix("v"), moduleVersion.removePrefix("v")),
+            bunLocal = MagpieInstaller.installedBunVersion(),
+            bunRemote = MagpieInstaller.latestBunVersion().orEmpty().removePrefix("v"),
         )
     }
 

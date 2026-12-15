@@ -430,7 +430,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         onClick = { checkAllUpdates() },
                     )
                 }
-                if (moduleInfo?.hasUpdate == true) {
+                if (moduleInfo?.hasUpdate == true || moduleInfo?.bunHasUpdate == true) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "更新模块包到 ${moduleInfo?.remote}",
@@ -682,7 +682,8 @@ private fun updateEntrySummary(
 ): Triple<Color?, String, String> {
     val m = module?.takeIf { it.hasUpdate }
     val g = gateway?.takeIf { it.hasUpdate }
-    val anyUpdate = m != null || g != null
+    val b = module?.takeIf { it.bunHasUpdate }
+    val anyUpdate = m != null || g != null || b != null
     val dot = when {
         anyUpdate -> Color(0xFFFFCC00)
         module != null && gateway != null && module.error == null && gateway.error == null && !checking ->
@@ -695,10 +696,19 @@ private fun updateEntrySummary(
         module?.error != null && gateway?.error != null -> "模块包：${module.error}；网关：${gateway.error}"
         module?.error != null -> "模块包：${module.error} · 网关：${gatewayStatus(gateway)}"
         gateway?.error != null -> "网关：${gateway.error} · 模块包：${moduleStatus(module)}"
-        m != null && g != null -> "模块包 ${m.local}→${m.remote} · 网关 ${g.local}→${g.remote}，点一下分别更新"
-        m != null -> "模块包可更新：${m.local} → ${m.remote}，点一下更新"
-        g != null -> "网关可更新：${g.local} → ${g.remote}，点一下更新"
-        module != null && gateway != null -> "模块包已最新（${module.local}）· 网关已最新（${gateway.local}）"
+        // 三项都可能有更新，按命中拼一句；BUN 只能随模块包更新，提示里点明。
+        m != null || g != null || b != null -> listOfNotNull(
+            m?.let { "模块包 ${it.local}→${it.remote}" },
+            g?.let { "网关 ${it.local}→${it.remote}" },
+            b?.let { "BUN ${it.bunLocal}→${it.bunRemote}（随模块包）" },
+        ).joinToString(" · ") + "，点一下分别更新"
+        module != null && gateway != null -> buildString {
+            append("模块包已最新（").append(module.local).append("）· 网关已最新（").append(gateway.local).append("）")
+            if (module.bunLocal.isNotBlank()) {
+                append(" · BUN ").append(module.bunLocal)
+                if (module.bunRemote.isBlank()) append("（上游未声明）")
+            }
+        }
         else -> "点一下检查模块包与网关"
     } + (if (checkedAt.isNotBlank() && !checking) " · 上次检查 $checkedAt" else "")
     return Triple(dot, title, summary)
@@ -1027,7 +1037,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     onClick = { checkAllUpdates() },
                 )
             }
-            if (moduleInfo?.hasUpdate == true) {
+            if (moduleInfo?.hasUpdate == true || moduleInfo?.bunHasUpdate == true) {
                 item {
                     CouiPreference(title = "更新模块包到 ${moduleInfo?.remote}",
                         summary = "覆盖安装模块包（约 78 MB），失败自动回滚",

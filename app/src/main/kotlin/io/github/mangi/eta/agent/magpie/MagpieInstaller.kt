@@ -118,6 +118,16 @@ internal object MagpieInstaller {
         runCatching { JSONObject(text).optString("version", "") }.getOrNull()?.ifBlank { null }
     }
 
+    /**
+     * 上游声明的 BUN 版本：update.json 的 `bun` 字段（例如 "1.4.5"）。
+     * BUN 打在模块包里，所以它没有单独发版，只能跟着模块包一起更新；
+     * 没写该字段时返回 null，界面显示「上游未声明」而不是误报可更新。
+     */
+    suspend fun latestBunVersion(): String? = withContext(Dispatchers.IO) {
+        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext null
+        runCatching { JSONObject(text).optString("bun", "") }.getOrNull()?.trim()?.ifBlank { null }
+    }
+
     private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
         val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext FALLBACK_ZIP
         runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { FALLBACK_ZIP }
