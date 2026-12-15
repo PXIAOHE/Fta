@@ -3,12 +3,17 @@ package io.github.mangi.eta.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,11 +63,23 @@ internal fun AgentContextUsageButton(
         summary.replace('\n', ' '),
     )
     var showPopover by remember { mutableStateOf(false) }
+    // 控件底边到窗口底部的距离 = 它下方仍被输入栏占用的高度。
+    // 不测量的话浮层会固定向上展开并压住输入框（真机反馈的现象）。
+    var bottomInsetPx by remember { mutableIntStateOf(0) }
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    // 浮层打开时圆环自身让位：锚点不消失，浮层就只能靠「向上展开」避开它，
+    // 而向上空间不够时又会压回输入区。由浮层接管视觉，隐藏锚点即可根治。
+    var anchorVisible by remember { mutableStateOf(true) }
 
     val ringSize = if (compact) 12.dp else 16.dp
     val ringStroke = if (compact) 1.4.dp else 1.8.dp
     val hitSize = if (compact) 18.dp else ChatInputControlHitSize
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            val bottom = coordinates.boundsInWindow().bottom
+            bottomInsetPx = (windowHeightPx - bottom).toInt().coerceAtLeast(0)
+        },
+    ) {
         IconButton(
             onClick = { showPopover = !showPopover },
             minWidth = hitSize,
@@ -72,6 +89,9 @@ internal fun AgentContextUsageButton(
             // 加了底会变成一排里的额外标签；命中区与其它键一致即可。
             CircularProgressIndicator(
                 progress = progress ?: 0f,
+                modifier = Modifier.semantics {
+                    contentDescription = usageDescription
+                }.alpha(if (anchorVisible) 1f else 0f),
                 colors = ProgressIndicatorDefaults.progressIndicatorColors(
                     foregroundColor = progressColor,
                     disabledForegroundColor = progressColor,
@@ -79,9 +99,6 @@ internal fun AgentContextUsageButton(
                 ),
                 strokeWidth = ringStroke,
                 size = ringSize,
-                modifier = Modifier.semantics {
-                    contentDescription = usageDescription
-                },
             )
         }
         if (showPopover) {
@@ -89,6 +106,8 @@ internal fun AgentContextUsageButton(
                 usage = usage,
                 summaryText = summary,
                 detailText = detail,
+                bottomInsetPx = bottomInsetPx,
+                onAnchorVisibilityChange = { anchorVisible = !it },
                 canCompact = canCompact,
                 onCompact = onCompact,
                 onDismissRequest = { showPopover = false },
