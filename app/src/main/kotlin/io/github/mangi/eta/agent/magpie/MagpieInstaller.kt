@@ -31,7 +31,22 @@ internal object MagpieInstaller {
 
     const val ROOT = "/data/local/tmp/fta-magpie"
 
-    private const val MIRROR_PREFIX = "https://gh-proxy.com/"
+    /** 加速通道：同一镜像不同时段速度差几倍，按顺序逐个试。 */
+    private val MIRRORS = listOf(
+        "https://gh-proxy.com/",
+        "https://ghfast.top/",
+        "https://ghproxy.net/",
+    )
+
+    /** 依次走加速通道，全部失败再直连。 */
+    private suspend fun fetchTextAny(url: String): String? {
+        for (mirror in MIRRORS) {
+            fetchText(mirror + url)?.let { return it }
+        }
+        return fetchText(url)
+    }
+
+    private fun mirrorUrls(url: String): List<String> = MIRRORS.map { it + url } + url
     private const val UPDATE_JSON = "https://raw.githubusercontent.com/mariusarva/magpie/main/update.json"
     private const val FALLBACK_ZIP = "https://github.com/mariusarva/magpie/releases/download/v2.5/magpie-v2.5.zip"
 
@@ -114,7 +129,7 @@ internal object MagpieInstaller {
 
     /** 读远端 update.json；直连失败再走镜像。 */
     suspend fun latestVersion(): String? = withContext(Dispatchers.IO) {
-        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext null
+        val text = fetchTextAny(UPDATE_JSON) ?: return@withContext null
         runCatching { JSONObject(text).optString("version", "") }.getOrNull()?.ifBlank { null }
     }
 
@@ -124,7 +139,7 @@ internal object MagpieInstaller {
      * 没写该字段时返回 null，界面显示「上游未声明」而不是误报可更新。
      */
     suspend fun latestBunVersion(): String? = withContext(Dispatchers.IO) {
-        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext null
+        val text = fetchTextAny(UPDATE_JSON) ?: return@withContext null
         runCatching { JSONObject(text).optString("bun", "") }.getOrNull()?.trim()?.ifBlank { null }
     }
 
@@ -133,13 +148,13 @@ internal object MagpieInstaller {
      * Content-Length。界面上的「约 XX MB」必须用这个真实值，不能拍脑袋写死。
      */
     suspend fun latestZipSize(): Long = withContext(Dispatchers.IO) {
-        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON)
+        val text = fetchTextAny(UPDATE_JSON)
         val declared = text?.let {
             runCatching { JSONObject(it).optLong("zipSize", 0L) }.getOrNull() ?: 0L
         } ?: 0L
         if (declared > 0L) return@withContext declared
         val url = latestZipUrl() ?: return@withContext 0L
-        for (candidate in listOf(MIRROR_PREFIX + url, url)) {
+        for (candidate in mirrorUrls(url)) {
             val len = headContentLength(candidate)
             if (len > 0L) return@withContext len
         }
@@ -160,7 +175,7 @@ internal object MagpieInstaller {
     }.getOrDefault(0L)
 
     private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
-        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext FALLBACK_ZIP
+        val text = fetchTextAny(UPDATE_JSON) ?: return@withContext FALLBACK_ZIP
         runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { FALLBACK_ZIP }
             ?: FALLBACK_ZIP
     }
@@ -185,11 +200,7 @@ internal object MagpieInstaller {
         val root = MagpiePaths.root()
         onProgress(Progress(Phase.Checking, message = "读取最新版本信息"))
         val zipUrl = latestZipUrl() ?: FALLBACK_ZIP
-        val candidates = listOf(
-            MIRROR_PREFIX + zipUrl,
-            "https://ghfast.top/" + zipUrl,
-            zipUrl,
-        )
+        val candidates = mirrorUrls(zipUrl)
 
         val workDir = File(context.cacheDir, "magpie-install").apply { mkdirs() }
         val zipFile = File(workDir, "magpie.zip")

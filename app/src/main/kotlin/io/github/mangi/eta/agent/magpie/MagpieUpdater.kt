@@ -18,7 +18,12 @@ import org.json.JSONObject
 internal object MagpieUpdater {
 
     private const val RELEASE_API = "https://api.github.com/repos/yetone/magpie-releases/releases/latest"
-    private const val MIRROR_PREFIX = "https://gh-proxy.com/"
+    /** 加速通道：与 MagpieInstaller 保持一致，逐个试。 */
+    private val MIRRORS = listOf(
+        "https://gh-proxy.com/",
+        "https://ghfast.top/",
+        "https://ghproxy.net/",
+    )
     private const val ARM64_ASSET = "magpie-cli-linux-arm64"
 
     data class Info(
@@ -157,7 +162,7 @@ internal object MagpieUpdater {
 
     /** 返回（最新版本号, arm64 资产字节数）。 */
     private fun fetchRelease(): Pair<String, Long>? {
-        for (url in listOf(RELEASE_API, MIRROR_PREFIX + RELEASE_API)) {
+        for (url in MIRRORS.map { it + RELEASE_API } + RELEASE_API) {
             val text = fetchText(url) ?: continue
             val json = runCatching { JSONObject(text) }.getOrNull() ?: continue
             val tag = json.optString("tag_name", "").removePrefix("v").trim()
