@@ -260,6 +260,36 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
     }
 
+    fun checkAllUpdates() {
+        if (updateBusy.isNotEmpty() || moduleBusy) return
+        updateBusy = "检查更新"
+        moduleBusy = true
+        scope.launch {
+            // 顺序查两个远端（各自带重试），一起完成后统一清忙、给一条总结 Toast。
+            val info = MagpieUpdater.check(status?.version.orEmpty())
+            updateInfo = info
+            updateCheckedAt = nowLabel()
+            val minfo = MagpieUpdater.checkModule()
+            moduleInfo = minfo
+            updateBusy = ""
+            moduleBusy = false
+            Toast.makeText(
+                context,
+                when {
+                    info.error != null && minfo.error != null -> info.error
+                    info.error != null -> info.error
+                    minfo.error != null -> minfo.error
+                    info.hasUpdate && minfo.hasUpdate ->
+                        "模块包与网关都有更新：模块包 ${minfo.local}→${minfo.remote} · 网关 ${info.local}→${info.remote}"
+                    minfo.hasUpdate -> "模块包可更新：${minfo.local} → ${minfo.remote}"
+                    info.hasUpdate -> "网关可更新：${info.local} → ${info.remote}"
+                    else -> "模块包与网关都已是最新（${minfo.local} / ${info.local}）"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     MiuixScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         // ── 状态卡（常驻）
         item(key = "status-card") {
@@ -361,32 +391,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         title = "重新安装（覆盖）",
                         summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB",
                     ) { install() }
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        endActions = {
-                            if (moduleInfo?.hasUpdate == true) {
-                                StatusDot(Color(0xFFFFCC00), Modifier.padding(start = 8.dp))
-                            } else if (moduleInfo != null && moduleInfo?.error == null) {
-                                StatusDot(Color(0xFF34C759), Modifier.padding(start = 8.dp))
-                            }
-                        },
-                        title = if (moduleInfo?.hasUpdate == true) {
-                            "模块包可更新到 ${moduleInfo?.remote}"
-                        } else {
-                            "检查模块包更新"
-                        },
-                        summary = when {
-                            moduleBusy -> "正在查模块包版本…"
-                            moduleInfo?.error != null -> moduleInfo?.error ?: ""
-                            moduleInfo == null -> "点一下查 mariusarva/magpie 的 update.json（含脚本、webroot、补丁）"
-                            moduleInfo?.hasUpdate == true ->
-                                "本地 ${moduleInfo?.local} · 上游 ${moduleInfo?.remote}，点一下覆盖安装"
-                            else -> "已是最新（${moduleInfo?.local}）"
-                        } + (if (moduleCheckedAt.isNotBlank() && !moduleBusy) " · 上次检查 $moduleCheckedAt" else ""),
-                        onClick = {
-                            if (moduleInfo?.hasUpdate == true) install() else checkModuleUpdate()
-                        },
-                    )
                 } else {
                     EtaArrowPreference(
                         title = "在线安装（App 模式）",
@@ -394,18 +398,27 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     ) { install() }
                 }
                 EtaPreferenceDivider()
-                EtaArrowPreference(
-                    endActions = { StatusDot(updateDotColor(updateInfo), Modifier.padding(start = 8.dp)) },
-                    title = "检查网关更新",
-                    summary = when {
-                        updateBusy == "检查更新" -> "正在查上游最新版本…"
-                        updateInfo?.error != null -> updateInfo?.error ?: ""
-                        updateInfo == null -> "点一下查 yetone/magpie-releases 的最新版本"
-                        updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
-                        else -> "已是最新（本地 ${updateInfo?.local}）"
-                    } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
-                    onClick = { checkBodyUpdate(false) },
-                )
+                run {
+                    val (dot, title, summary) = updateEntrySummary(
+                        module = moduleInfo,
+                        gateway = updateInfo,
+                        checking = updateBusy == "检查更新" || moduleBusy,
+                        checkedAt = updateCheckedAt,
+                    )
+                    EtaArrowPreference(
+                        endActions = { dot?.let { StatusDot(it, Modifier.padding(start = 8.dp)) } },
+                        title = title,
+                        summary = summary,
+                        onClick = { checkAllUpdates() },
+                    )
+                }
+                if (moduleInfo?.hasUpdate == true) {
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "更新模块包到 ${moduleInfo?.remote}",
+                        summary = "覆盖安装模块包（约 78 MB），失败自动回滚",
+                    ) { install() }
+                }
                 if (updateInfo?.hasUpdate == true) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
@@ -641,6 +654,52 @@ private fun statusDotColor(current: MagpieController.Status?, busy: String?): Co
     else -> Color(0xFFFF9800)
 }
 
+
+/** 合并「检测更新」入口的展示：黄点=有更新，绿点=都已最新；返回 (圆点, 标题, 摘要)。 */
+private fun updateEntrySummary(
+    module: MagpieUpdater.ModuleInfo?,
+    gateway: MagpieUpdater.Info?,
+    checking: Boolean,
+    checkedAt: String,
+): Triple<Color?, String, String> {
+    val m = module?.takeIf { it.hasUpdate }
+    val g = gateway?.takeIf { it.hasUpdate }
+    val anyUpdate = m != null || g != null
+    val dot = when {
+        anyUpdate -> Color(0xFFFFCC00)
+        module != null && gateway != null && module.error == null && gateway.error == null && !checking ->
+            Color(0xFF34C759)
+        else -> null
+    }
+    val title = if (anyUpdate) "检测到更新" else "检测更新"
+    val summary = when {
+        checking -> "正在检查模块包与网关版本…"
+        module?.error != null && gateway?.error != null -> "模块包：${module.error}；网关：${gateway.error}"
+        module?.error != null -> "模块包：${module.error} · 网关：${gatewayStatus(gateway)}"
+        gateway?.error != null -> "网关：${gateway.error} · 模块包：${moduleStatus(module)}"
+        m != null && g != null -> "模块包 ${m.local}→${m.remote} · 网关 ${g.local}→${g.remote}，点一下分别更新"
+        m != null -> "模块包可更新：${m.local} → ${m.remote}，点一下更新"
+        g != null -> "网关可更新：${g.local} → ${g.remote}，点一下更新"
+        module != null && gateway != null -> "模块包已最新（${module.local}）· 网关已最新（${gateway.local}）"
+        else -> "点一下检查模块包与网关"
+    } + (if (checkedAt.isNotBlank() && !checking) " · 上次检查 $checkedAt" else "")
+    return Triple(dot, title, summary)
+}
+
+private fun gatewayStatus(info: MagpieUpdater.Info?): String = when {
+    info == null -> "未检查"
+    info.error != null -> info.error
+    info.hasUpdate -> "${info.local}→${info.remote} 可更新"
+    else -> "已最新（${info.local}）"
+}
+
+private fun moduleStatus(info: MagpieUpdater.ModuleInfo?): String = when {
+    info == null -> "未检查"
+    info.error != null -> info.error
+    info.hasUpdate -> "${info.local}→${info.remote} 可更新"
+    else -> "已最新（${info.local}）"
+}
+
 private fun updateDotColor(info: MagpieUpdater.Info?): Color = when {
     info == null -> Color(0xFF9E9E9E)
     info.error != null -> Color(0xFFFF5252)
@@ -824,6 +883,36 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
     }
 
+    fun checkAllUpdates() {
+        if (updateBusy.isNotEmpty() || moduleBusy) return
+        updateBusy = "检查更新"
+        moduleBusy = true
+        scope.launch {
+            // 顺序查两个远端（各自带重试），一起完成后统一清忙、给一条总结 Toast。
+            val info = MagpieUpdater.check(status?.version.orEmpty())
+            updateInfo = info
+            updateCheckedAt = nowLabel()
+            val minfo = MagpieUpdater.checkModule()
+            moduleInfo = minfo
+            updateBusy = ""
+            moduleBusy = false
+            Toast.makeText(
+                context,
+                when {
+                    info.error != null && minfo.error != null -> info.error
+                    info.error != null -> info.error
+                    minfo.error != null -> minfo.error
+                    info.hasUpdate && minfo.hasUpdate ->
+                        "模块包与网关都有更新：模块包 ${minfo.local}→${minfo.remote} · 网关 ${info.local}→${info.remote}"
+                    minfo.hasUpdate -> "模块包可更新：${minfo.local} → ${minfo.remote}"
+                    info.hasUpdate -> "网关可更新：${info.local} → ${info.remote}"
+                    else -> "模块包与网关都已是最新（${minfo.local} / ${info.local}）"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     val current = status
     CouiScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         CouiPreferenceGroup {
@@ -881,33 +970,6 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     CouiPreference(title = "重新安装（覆盖）",
                         summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB", onClick = { install() })
                 }
-                item {
-                    CouiPreference(
-                        title = if (moduleInfo?.hasUpdate == true) {
-                            "模块包可更新到 ${moduleInfo?.remote}"
-                        } else {
-                            "检查模块包更新"
-                        },
-                        summary = when {
-                            moduleBusy -> "正在查模块包版本…"
-                            moduleInfo?.error != null -> moduleInfo?.error ?: ""
-                            moduleInfo == null -> "点一下查 mariusarva/magpie 的 update.json（含脚本、webroot、补丁）"
-                            moduleInfo?.hasUpdate == true ->
-                                "本地 ${moduleInfo?.local} · 上游 ${moduleInfo?.remote}，点一下覆盖安装"
-                            else -> "已是最新（${moduleInfo?.local}）"
-                        } + (if (moduleCheckedAt.isNotBlank() && !moduleBusy) " · 上次检查 $moduleCheckedAt" else ""),
-                        trailing = {
-                            if (moduleInfo?.hasUpdate == true) {
-                                StatusDot(Color(0xFFFFCC00), Modifier.padding(start = 8.dp))
-                            } else if (moduleInfo != null && moduleInfo?.error == null) {
-                                StatusDot(Color(0xFF34C759), Modifier.padding(start = 8.dp))
-                            }
-                        },
-                        onClick = {
-                            if (moduleInfo?.hasUpdate == true) install() else checkModuleUpdate()
-                        },
-                    )
-                }
             } else {
                 item {
                     CouiPreference(title = "在线安装（App 模式）",
@@ -916,16 +978,25 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 }
             }
             item {
-                CouiPreference(title = "检查网关更新",
-                    summary = when {
-                        updateBusy == "检查更新" -> "正在查上游最新版本…"
-                        updateInfo?.error != null -> updateInfo?.error ?: ""
-                        updateInfo == null -> "点一下查 yetone/magpie-releases"
-                        updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
-                        else -> "已是最新（${updateInfo?.local}）"
-                    } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
-                    trailing = { StatusDot(updateDotColor(updateInfo), Modifier.padding(start = 8.dp)) },
-                    onClick = { checkBodyUpdate(false) })
+                val (dot, title, summary) = updateEntrySummary(
+                    module = moduleInfo,
+                    gateway = updateInfo,
+                    checking = updateBusy == "检查更新" || moduleBusy,
+                    checkedAt = updateCheckedAt,
+                )
+                CouiPreference(
+                    title = title,
+                    summary = summary,
+                    trailing = { dot?.let { StatusDot(it, Modifier.padding(start = 8.dp)) } },
+                    onClick = { checkAllUpdates() },
+                )
+            }
+            if (moduleInfo?.hasUpdate == true) {
+                item {
+                    CouiPreference(title = "更新模块包到 ${moduleInfo?.remote}",
+                        summary = "覆盖安装模块包（约 78 MB），失败自动回滚",
+                        onClick = { install() })
+                }
             }
             if (updateInfo?.hasUpdate == true) {
                 item {
