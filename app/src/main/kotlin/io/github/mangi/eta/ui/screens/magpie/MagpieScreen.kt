@@ -88,6 +88,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     // status.version 只是网关二进制版本（0.1.x），两者不同。
     var installedModuleVersion by remember { mutableStateOf("") }
     var installedBunVersion by remember { mutableStateOf("") }
+    // 未安装时也要显示包大小（在线安装入口），所以独立存一份
+    var moduleZipBytes by remember { mutableStateOf(0L) }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
     var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
@@ -120,6 +122,9 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
                 installedBunVersion = MagpieInstaller.installedBunVersion()
+            }
+            if (moduleZipBytes <= 0L) {
+                moduleZipBytes = MagpieInstaller.latestZipSize()
             }
             if (!installSeeded) {
                 showInstall = !current.installed
@@ -407,12 +412,21 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "重新安装（覆盖）",
-                        summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB",
+                        summary = buildString {
+                            append("文件损坏或要换模块包时才用，会重新下载")
+                            val size = formatBytes(moduleInfo?.zipBytes?.takeIf { it > 0L } ?: moduleZipBytes)
+                            append(if (size.isBlank()) "整个模块包" else size)
+                        },
                     ) { install() }
                 } else {
                     EtaArrowPreference(
                         title = "在线安装（App 模式）",
-                        summary = "下载约 78 MB 模块包，装到 ${MagpiePaths.root()}，不写 /data/adb/modules",
+                        summary = buildString {
+                            append("下载模块包")
+                            val size = formatBytes(moduleInfo?.zipBytes?.takeIf { it > 0L } ?: moduleZipBytes)
+                            if (size.isNotBlank()) append("（$size）")
+                            append("，装到 ${MagpiePaths.root()}，不写 /data/adb/modules")
+                        },
                     ) { install() }
                 }
                 EtaPreferenceDivider()
@@ -434,7 +448,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "更新模块包到 ${moduleInfo?.remote}",
-                        summary = "覆盖安装模块包（约 78 MB），失败自动回滚",
+                        summary = buildString {
+                            append("覆盖安装模块包")
+                            val size = formatBytes(moduleInfo?.zipBytes?.takeIf { it > 0L } ?: moduleZipBytes)
+                            if (size.isNotBlank()) append("（$size）")
+                            append("，失败自动回滚")
+                        },
                     ) { install() }
                 }
                 if (updateInfo?.hasUpdate == true) {
@@ -451,7 +470,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                                 }
                             }
                             updateBusy == "更新网关" -> "正在后台更新…"
-                            else -> "后台下载并替换 bin/magpie（约 60 MB），失败自动回滚"
+                            else -> buildString {
+                                append("后台下载并替换 bin/magpie")
+                                val size = formatBytes(updateInfo?.expectedBytes ?: 0L)
+                                if (size.isNotBlank()) append("（$size）")
+                                append("，失败自动回滚")
+                            }
                         },
                         onClick = { checkBodyUpdate(true) },
                     )
@@ -735,6 +759,16 @@ private fun updateDotColor(info: MagpieUpdater.Info?): Color = when {
     else -> Color(0xFF34C759)
 }
 
+/**
+ * 字节数 → 「88.0 MB」。界面上的「约 XX MB」全部用它，数据来自 update.json 的
+ * zipSize 或 HEAD 到的 Content-Length，不写死数字。
+ */
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return ""
+    val mb = bytes / 1048576.0
+    return if (mb >= 10) "${mb.toInt()} MB" else String.format(java.util.Locale.US, "%.1f MB", mb)
+}
+
 private fun nowLabel(): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
 
@@ -758,6 +792,8 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     // status.version 只是网关二进制版本（0.1.x），两者不同。
     var installedModuleVersion by remember { mutableStateOf("") }
     var installedBunVersion by remember { mutableStateOf("") }
+    // 未安装时也要显示包大小（在线安装入口），所以独立存一份
+    var moduleZipBytes by remember { mutableStateOf(0L) }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
     var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
@@ -787,6 +823,9 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
                 installedBunVersion = MagpieInstaller.installedBunVersion()
+            }
+            if (moduleZipBytes <= 0L) {
+                moduleZipBytes = MagpieInstaller.latestZipSize()
             }
             if (!installSeeded) {
                 showInstall = !current.installed
@@ -1014,12 +1053,22 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 }
                 item {
                     CouiPreference(title = "重新安装（覆盖）",
-                        summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB", onClick = { install() })
+                        summary = buildString {
+                            append("文件损坏或要换模块包时才用，会重新下载")
+                            val size = formatBytes(moduleInfo?.zipBytes?.takeIf { it > 0L } ?: moduleZipBytes)
+                            append(if (size.isBlank()) "整个模块包" else size)
+                        },
+                        onClick = { install() })
                 }
             } else {
                 item {
                     CouiPreference(title = "在线安装（App 模式）",
-                        summary = "下载约 78 MB 模块包，装到 ${MagpiePaths.root()}，不写 /data/adb/modules",
+                        summary = buildString {
+                            append("下载模块包")
+                            val size = formatBytes(moduleInfo?.zipBytes?.takeIf { it > 0L } ?: moduleZipBytes)
+                            if (size.isNotBlank()) append("（$size）")
+                            append("，装到 ${MagpiePaths.root()}，不写 /data/adb/modules")
+                        },
                         onClick = { install() })
                 }
             }
@@ -1040,7 +1089,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (moduleInfo?.hasUpdate == true || moduleInfo?.bunHasUpdate == true) {
                 item {
                     CouiPreference(title = "更新模块包到 ${moduleInfo?.remote}",
-                        summary = "覆盖安装模块包（约 78 MB），失败自动回滚",
+                        summary = buildString {
+                            append("覆盖安装模块包")
+                            val size = formatBytes(moduleInfo?.zipBytes?.takeIf { it > 0L } ?: moduleZipBytes)
+                            if (size.isNotBlank()) append("（$size）")
+                            append("，失败自动回滚")
+                        },
                         onClick = { install() })
                 }
             }
@@ -1050,7 +1104,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         summary = if (updating) {
                             val p = updateProgress
                             if (p != null && p.total > 0) "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB" else "准备下载…"
-                        } else "后台下载替换 bin/magpie（约 60 MB），失败自动回滚",
+                        } else buildString {
+                            append("后台下载替换 bin/magpie")
+                            val size = formatBytes(updateInfo?.expectedBytes ?: 0L)
+                            if (size.isNotBlank()) append("（$size）")
+                            append("，失败自动回滚")
+                        },
                         onClick = { checkBodyUpdate(true) })
                 }
             }

@@ -128,6 +128,37 @@ internal object MagpieInstaller {
         runCatching { JSONObject(text).optString("bun", "") }.getOrNull()?.trim()?.ifBlank { null }
     }
 
+    /**
+     * 模块包实际字节数：优先读 update.json 的 zipSize；没写就对 zipUrl 发一次 HEAD 取
+     * Content-Length。界面上的「约 XX MB」必须用这个真实值，不能拍脑袋写死。
+     */
+    suspend fun latestZipSize(): Long = withContext(Dispatchers.IO) {
+        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON)
+        val declared = text?.let {
+            runCatching { JSONObject(it).optLong("zipSize", 0L) }.getOrNull() ?: 0L
+        } ?: 0L
+        if (declared > 0L) return@withContext declared
+        val url = latestZipUrl() ?: return@withContext 0L
+        for (candidate in listOf(MIRROR_PREFIX + url, url)) {
+            val len = headContentLength(candidate)
+            if (len > 0L) return@withContext len
+        }
+        0L
+    }
+
+    private fun headContentLength(url: String): Long = runCatching {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "HEAD"
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Fta-MagpieInstaller")
+        }
+        val length = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: 0L
+        connection.disconnect()
+        length
+    }.getOrDefault(0L)
+
     private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
         val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext FALLBACK_ZIP
         runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { FALLBACK_ZIP }

@@ -48,6 +48,8 @@ internal object MagpieUpdater {
         val bunLocal: String = "",
         /** 上游 update.json 声明的 BUN 版本；空串 = 上游没写。 */
         val bunRemote: String = "",
+        /** 模块包真实字节数；0 = 查不到（界面不显示具体大小）。 */
+        val zipBytes: Long = 0L,
     ) {
         /** BUN 只能随模块包更新，所以单独给个标记，界面据此提示。 */
         val bunHasUpdate: Boolean
@@ -82,6 +84,7 @@ internal object MagpieUpdater {
             hasUpdate = isNewer(remote.removePrefix("v"), moduleVersion.removePrefix("v")),
             bunLocal = MagpieInstaller.installedBunVersion(),
             bunRemote = MagpieInstaller.latestBunVersion().orEmpty().removePrefix("v"),
+            zipBytes = MagpieInstaller.latestZipSize(),
         )
     }
 
