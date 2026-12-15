@@ -97,8 +97,10 @@ internal object MagpieInstaller {
      */
     suspend fun installedBunVersion(): String {
         val root = MagpiePaths.root()
+        // 注意：shell 命令里不能出现 $s / ${ 这类会被 Kotlin 当模板解析的片段；
+        // 这里不用 sed，直接列目录、取最后一行、再去掉结尾斜杠。
         val result = run(
-            "ls -d $root/data/.config/magpie/runtimes/bun/*/ 2>/dev/null | sed 's#/##;$s#$#' | tail -1",
+            "ls -d $root/data/.config/magpie/runtimes/bun/*/ 2>/dev/null | tail -1",
             8_000L,
         )
         val dir = result.stdout.trim().trimEnd('/')
