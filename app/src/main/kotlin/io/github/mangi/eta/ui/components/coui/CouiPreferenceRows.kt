@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -407,10 +408,11 @@ internal fun CouiPreferenceGroup(
                 headerActions()
                 if (collapsible) {
                     CouiIcon(
+                        // 展开=向上、收起=向下：原来收起是右箭头，语义上像「进入下一页」而不是「展开」。
                         imageVector = if (collapsed) {
-                            Icons.Rounded.KeyboardArrowRight
-                        } else {
                             Icons.Rounded.KeyboardArrowDown
+                        } else {
+                            Icons.Rounded.KeyboardArrowUp
                         },
                         contentDescription = if (collapsed) "展开" else "收起",
                         modifier = Modifier.size(20.dp),

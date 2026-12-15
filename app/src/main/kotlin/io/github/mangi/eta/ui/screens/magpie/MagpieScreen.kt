@@ -415,6 +415,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         } ?: "准备中…"
                         else -> "已展开 · 点一下收起"
                     },
+                    expanded = showInstall,
                     onClick = { showInstall = !showInstall },
                 )
             }
@@ -527,6 +528,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaArrowPreference(
                         title = "② 接入参数",
                         summary = if (showAccess) "已展开 · 点一下收起" else "已收起 · API 地址 / Key / 局域网",
+                        expanded = showAccess,
                         onClick = { showAccess = !showAccess },
                     )
                 }
@@ -571,6 +573,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaArrowPreference(
                         title = "③ 运行维护",
                         summary = if (showRuntime) "已展开 · 点一下收起" else "已收起 · 退出 / 维护 / 数据",
+                        expanded = showRuntime,
                         onClick = { showRuntime = !showRuntime },
                     )
                 }

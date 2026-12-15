@@ -44,6 +44,8 @@ internal fun EtaArrowPreference(
     titleColor: BasicComponentColors = BasicComponentDefaults.titleColor(),
     enabled: Boolean = true,
     holdDownState: Boolean = false,
+    /** 可折叠分组头：null=普通行（向右箭头）；true=已展开（向上箭头）；false=已收起（向下箭头）。 */
+    expanded: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
     EtaPreference(
@@ -55,12 +57,27 @@ internal fun EtaArrowPreference(
             Row(Modifier.weight(1f, fill = false), content = endActions)
             Spacer(Modifier.width(8.dp))
             val direction = LocalLayoutDirection.current
+            // 折叠分组用「向上/向下」：ChevronForward 旋转 90° 得到向下，-90° 得到向上。
+            // 普通跳转行仍然是向右的 V 形，保持和系统设置页一致的语义。
+            val rotation = when (expanded) {
+                true -> -90f
+                false -> 90f
+                null -> 0f
+            }
+            val isExpandable = expanded != null
             Icon(
                 imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = null,
-                modifier = Modifier.size(8.dp, 14.dp).graphicsLayer {
-                    scaleX = if (direction == LayoutDirection.Rtl) -1f else 1f
+                contentDescription = when (expanded) {
+                    true -> "收起"
+                    false -> "展开"
+                    null -> null
                 },
+                modifier = Modifier
+                    .size(if (isExpandable) 12.dp else 8.dp, if (isExpandable) 12.dp else 14.dp)
+                    .graphicsLayer {
+                        rotationZ = rotation
+                        scaleX = if (direction == LayoutDirection.Rtl) -1f else 1f
+                    },
                 tint = if (enabled) MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f)
                     else MiuixTheme.colorScheme.disabledOnSurface,
             )
