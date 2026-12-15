@@ -3,12 +3,15 @@ package io.github.mangi.eta.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,11 +61,20 @@ internal fun AgentContextUsageButton(
         summary.replace('\n', ' '),
     )
     var showPopover by remember { mutableStateOf(false) }
+    // 控件底边到窗口底部的距离 = 它下方仍被输入栏占用的高度。
+    // 不测量的话浮层会固定向上展开并压住输入框（真机反馈的现象）。
+    var bottomInsetPx by remember { mutableIntStateOf(0) }
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
 
     val ringSize = if (compact) 12.dp else 16.dp
     val ringStroke = if (compact) 1.4.dp else 1.8.dp
     val hitSize = if (compact) 18.dp else ChatInputControlHitSize
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            val bottom = coordinates.boundsInWindow().bottom
+            bottomInsetPx = (windowHeightPx - bottom).toInt().coerceAtLeast(0)
+        },
+    ) {
         IconButton(
             onClick = { showPopover = !showPopover },
             minWidth = hitSize,
@@ -89,6 +101,7 @@ internal fun AgentContextUsageButton(
                 usage = usage,
                 summaryText = summary,
                 detailText = detail,
+                bottomInsetPx = bottomInsetPx,
                 canCompact = canCompact,
                 onCompact = onCompact,
                 onDismissRequest = { showPopover = false },

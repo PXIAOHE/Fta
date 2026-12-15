@@ -215,6 +215,8 @@ internal fun ContextUsageStatsPopoverPopup(
     canCompact: Boolean,
     onCompact: () -> Unit,
     onDismissRequest: () -> Unit,
+    /** 控件下方被输入栏占用的高度；0 表示贴近可用区底部。 */
+    bottomInsetPx: Int = 0,
 ) {
     val stats = usage.sessionStats
     val cacheHit = if (stats.promptTokens > 0 && stats.cachedTokens > 0) {
@@ -229,7 +231,10 @@ internal fun ContextUsageStatsPopoverPopup(
         null
     }
 
-    ChatStatsPopoverPopup(onDismissRequest = onDismissRequest) {
+    ChatStatsPopoverPopup(
+        onDismissRequest = onDismissRequest,
+        bottomInsetPx = bottomInsetPx,
+    ) {
         StatsSectionHeader(
             icon = ChatActionIcons.Database,
             title = stringResource(if (stats.hasTokenUsage) R.string.stats_token_usage else R.string.ui_contextual_usage_d12810),
@@ -421,12 +426,14 @@ internal fun ContextUsageStatsPopoverPopup(
 @Composable
 internal fun ChatStatsPopoverPopup(
     onDismissRequest: () -> Unit,
+    /** 锚点下方仍被固定 UI（输入栏）占用的高度；0 表示锚点已贴近可用区底部。 */
+    bottomInsetPx: Int = 0,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val positionProvider = remember(density, imeBottomPx) {
-        StatsPopoverPositionProvider(density, imeBottomPx)
+    val positionProvider = remember(density, imeBottomPx, bottomInsetPx) {
+        StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx)
     }
     // 卡片高度上限：窗口高度减去键盘与安全边距，超出时内部可滚动，避免按钮被裁掉。
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
@@ -641,6 +648,14 @@ private class StatsPopoverPositionProvider(
     density: Density,
     /** 软键盘高度：可用底部要减掉它，否则浮层会被键盘盖住。 */
     private val imeBottomPx: Int = 0,
+    /**
+     * 底部固定 UI（输入栏）占用的高度。
+     *
+     * 锚点是输入栏上方的统计图标，若不扣掉这块区域，`aboveY` 永远"放得下"，
+     * 浮层就固定向上展开并压住输入栏（真机反馈的实际现象）。
+     * 传入后可用底部会同步抬高，下方空间够时优先向下、不够才向上且不侵入输入栏。
+     */
+    private val bottomSafeInsetPx: Int = 0,
 ) : PopupPositionProvider {
     private val marginPx = with(density) { 12.dp.roundToPx() }
     private val verticalGapPx = with(density) { 8.dp.roundToPx() }
@@ -660,13 +675,23 @@ private class StatsPopoverPositionProvider(
         }
         val x = preferredX.coerceIn(minX, maxX)
 
-        val usableBottom = (windowSize.height - imeBottomPx - marginPx).coerceAtLeast(marginPx)
+        val usableBottom = (windowSize.height - imeBottomPx - bottomSafeInsetPx - marginPx)
+            .coerceAtLeast(marginPx)
         val aboveY = anchorBounds.top - popupContentSize.height - verticalGapPx
         val belowY = anchorBounds.bottom + verticalGapPx
-        val y = if (aboveY >= marginPx || belowY + popupContentSize.height > usableBottom) {
-            aboveY.coerceAtLeast(marginPx)
-        } else {
-            belowY.coerceAtMost((usableBottom - popupContentSize.height).coerceAtLeast(marginPx))
+        val fitsAbove = aboveY >= marginPx
+        val fitsBelow = belowY + popupContentSize.height <= usableBottom
+        // 底部安全区被扣过：只有"下方放不下"时才向上，且上边界仍需夹住；
+        // 两者都放不下时选空间更大的一侧，保证不压底部输入栏。
+        val y = when {
+            fitsBelow -> belowY
+            fitsAbove -> aboveY.coerceAtLeast(marginPx)
+            else -> {
+                val aboveRoom = (anchorBounds.top - verticalGapPx - marginPx).coerceAtLeast(0)
+                val belowRoom = (usableBottom - anchorBounds.bottom - verticalGapPx).coerceAtLeast(0)
+                if (aboveRoom >= belowRoom) aboveY.coerceAtLeast(marginPx)
+                else (usableBottom - popupContentSize.height).coerceAtLeast(marginPx)
+            }
         }
         return IntOffset(x, y)
     }
