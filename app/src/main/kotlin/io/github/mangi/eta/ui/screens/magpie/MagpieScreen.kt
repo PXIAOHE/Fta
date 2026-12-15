@@ -123,7 +123,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
             if (current.installed && moduleInfo == null && !moduleBusy) {
                 moduleBusy = true
-                moduleInfo = MagpieUpdater.checkModule(current.version)
+                moduleInfo = MagpieUpdater.checkModule()
                 moduleCheckedAt = nowLabel()
                 moduleBusy = false
             }
@@ -244,7 +244,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         if (moduleBusy) return
         moduleBusy = true
         scope.launch {
-            val info = MagpieUpdater.checkModule(status?.version.orEmpty())
+            val info = MagpieUpdater.checkModule()
             moduleInfo = info
             moduleCheckedAt = nowLabel()
             moduleBusy = false
@@ -703,7 +703,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
             if (current.installed && moduleInfo == null && !moduleBusy) {
                 moduleBusy = true
-                moduleInfo = MagpieUpdater.checkModule(current.version)
+                moduleInfo = MagpieUpdater.checkModule()
                 moduleCheckedAt = nowLabel()
                 moduleBusy = false
             }
@@ -808,7 +808,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         if (moduleBusy) return
         moduleBusy = true
         scope.launch {
-            val info = MagpieUpdater.checkModule(status?.version.orEmpty())
+            val info = MagpieUpdater.checkModule()
             moduleInfo = info
             moduleCheckedAt = nowLabel()
             moduleBusy = false

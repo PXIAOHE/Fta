@@ -47,16 +47,19 @@ internal object MagpieUpdater {
     )
 
     /** 模块包版本比对：本地读 module.prop，远端读 update.json。任一缺失都给出原因而不是「已是最新」。 */
-    suspend fun checkModule(localVersion: String): ModuleInfo = withContext(Dispatchers.IO) {
-        if (localVersion.isBlank()) {
+    suspend fun checkModule(): ModuleInfo = withContext(Dispatchers.IO) {
+        // 版本号必须取 module.prop 的 version=（2.x），不能用 status.version（0.1.x 是网关二进制），
+        // 否则永远显示「本地 0.1.6446 · 上游 2.6.1」并一直报可更新。
+        val moduleVersion = MagpieInstaller.installedVersion()
+        if (moduleVersion.isBlank()) {
             return@withContext ModuleInfo(error = "读不到已装模块版本（module.prop 缺 version 行）")
         }
         val remote = MagpieInstaller.latestVersion()
-            ?: return@withContext ModuleInfo(local = localVersion, error = "查不到模块包版本（update.json 直连与镜像都失败）")
+            ?: return@withContext ModuleInfo(local = moduleVersion.removePrefix("v"), error = "查不到模块包版本（update.json 直连与镜像都失败）")
         ModuleInfo(
-            local = localVersion.removePrefix("v"),
+            local = moduleVersion.removePrefix("v"),
             remote = remote.removePrefix("v"),
-            hasUpdate = isNewer(remote.removePrefix("v"), localVersion.removePrefix("v")),
+            hasUpdate = isNewer(remote.removePrefix("v"), moduleVersion.removePrefix("v")),
         )
     }
 

@@ -448,11 +448,10 @@ internal fun ChatStatsPopoverPopup(
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
-    // 卡片只会向下展开，高度必须留出锚点上方那条带子的空间，否则被顶到屏幕顶部、
-    // 底边还是压住输入区（真机 v1.2.21 依然重叠的原因）。
-    val anchorBandPx = with(density) { 56.dp.roundToPx() }
+    // 卡片最高只占可用高度的 60%：实测 92% 会让卡片几乎铺满整屏，顶部直接盖住
+    // 顶栏/头像，看起来就是「又重叠了」。60% 上限 + 内部滚动，既读得完又留出上下文。
     val maxCardHeight = with(density) {
-        (((windowHeightPx - imeBottomPx) * 0.92f - anchorBandPx).coerceAtLeast(160f)).toDp()
+        ((windowHeightPx - imeBottomPx) * 0.60f).coerceAtLeast(200f).toDp()
     }
     val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect) {
         StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect)
