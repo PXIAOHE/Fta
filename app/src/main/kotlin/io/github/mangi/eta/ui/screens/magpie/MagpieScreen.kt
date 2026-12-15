@@ -150,8 +150,15 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         while (waited < 600_000) {
             delay(1200)
             waited += 1200
-            updateProgress = MagpieUpdater.downloadProgress(total)
+            val fresh = MagpieUpdater.downloadProgress(total)
+            val prev = updateProgress
+            // 下载完成后脚本会把 magpie.dl 挪走/删掉，stat 立刻回 0 ——
+            // 不能把已经跑过的进度打回 0%，沿用上一次的进度。
+            updateProgress = if (prev != null && prev.downloaded > 0L && fresh.downloaded == 0L) prev else fresh
             val tail = MagpieUpdater.updateLogTail(6)
+            if (tail.contains("下载成功") && (updateProgress?.percent ?: 0) < 100) {
+                updateProgress = MagpieUpdater.DownloadProgress(total, total, 100)
+            }
             updateLog = tail
             val exit = MagpieUpdater.exitCodeOf(tail)
             if (exit != null) {
@@ -229,6 +236,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (apply) {
                 Toast.makeText(context, MagpieUpdater.startUpdate(), Toast.LENGTH_LONG).show()
                 updateLog = MagpieUpdater.updateLogTail(6)
+                updateProgress = null
                 updating = true
             } else {
                 val info = MagpieUpdater.check(status?.version.orEmpty())
@@ -795,8 +803,15 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         var waited = 0
         while (waited < 600_000) {
             delay(1200); waited += 1200
-            updateProgress = MagpieUpdater.downloadProgress(total)
+            val fresh = MagpieUpdater.downloadProgress(total)
+            val prev = updateProgress
+            // 下载完成后脚本会把 magpie.dl 挪走/删掉，stat 立刻回 0 ——
+            // 不能把已经跑过的进度打回 0%，沿用上一次的进度。
+            updateProgress = if (prev != null && prev.downloaded > 0L && fresh.downloaded == 0L) prev else fresh
             val tail = MagpieUpdater.updateLogTail(6)
+            if (tail.contains("下载成功") && (updateProgress?.percent ?: 0) < 100) {
+                updateProgress = MagpieUpdater.DownloadProgress(total, total, 100)
+            }
             updateLog = tail
             val exit = MagpieUpdater.exitCodeOf(tail)
             if (exit != null) {
@@ -867,6 +882,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (apply) {
                 Toast.makeText(context, MagpieUpdater.startUpdate(), Toast.LENGTH_LONG).show()
                 updateLog = MagpieUpdater.updateLogTail(6)
+                updateProgress = null
                 updating = true
             } else {
                 val info = MagpieUpdater.check(status?.version.orEmpty())
