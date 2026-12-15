@@ -58,12 +58,32 @@ internal class AgentImageTools(
                 if (copyAllowance != null && copyAllowance <= 0L) {
                     return sensitive(error("IMAGE_INSUFFICIENT_STORAGE", "设备可用存储空间不足，无法暂存图片"))
                 }
+                if (sourceKind == ImageSourceKind.File) {
+                    // Android /system/bin/sh（mksh）的 [ -le ] 与 $(( )) 都是 32 位有符号整数，
+                    // 可用空间或文件超过 2 GiB 会回绕成负数。所以 shell 只负责取字节数，
+                    // 比较放到 Kotlin 侧用 Long 做（上游 94c61060fa）。
+                    val probe = root.execute(
+                        imageProbeCommand(source),
+                        timeoutMillis = READ_TIMEOUT_MS,
+                        maxOutputBytes = ROOT_COMMAND_MAX_OUTPUT_BYTES,
+                    )
+                    if (!probe.ok) return sensitive(copyFailure(probe))
+                    val sourceBytes = probe.stdout.trim().toLongOrNull()
+                        ?.takeIf { it >= 0L }
+                        ?: return sensitive(error("IMAGE_STAGE_FAILED", "Root 无法读取图片文件大小"))
+                    if (copyAllowance != null && sourceBytes > copyAllowance) {
+                        return sensitive(error("IMAGE_INSUFFICIENT_STORAGE", "设备可用存储空间不足，无法暂存图片"))
+                    }
+                }
                 val copyResult = root.execute(
                     imageCopyCommand(source, sourceKind, temporaryFile, copyAllowance),
                     timeoutMillis = READ_TIMEOUT_MS,
-                    maxOutputBytes = 8 * 1024,
+                    maxOutputBytes = ROOT_COMMAND_MAX_OUTPUT_BYTES,
                 )
                 if (!copyResult.ok) return sensitive(copyFailure(copyResult))
+                if (copyAllowance != null && temporaryFile.length() > copyAllowance) {
+                    return sensitive(error("IMAGE_INSUFFICIENT_STORAGE", "设备可用存储空间不足，无法暂存图片"))
+                }
             }
             val image = AgentImageCodec.fromToolFile(
                 file = temporaryFile,
@@ -127,27 +147,30 @@ internal class AgentImageTools(
         false
     }
 
+    /** 只取文件字节数；大小比较全部交给 Kotlin 侧 64 位处理。 */
+    private fun imageProbeCommand(source: String): String {
+        val quoted = shellQuote(source)
+        return "[ -f $quoted ] || exit $EXIT_SOURCE_UNAVAILABLE; " +
+            "stat -c %s -- $quoted || exit $EXIT_STAGE_FAILED"
+    }
+
     private fun imageCopyCommand(
         source: String,
         sourceKind: ImageSourceKind,
         destination: File,
         maxCopyBytes: Long?,
     ): String = when (sourceKind) {
-        ImageSourceKind.File -> buildString {
-            append("[ -f ").append(shellQuote(source)).append(" ] || exit 21; ")
-            if (maxCopyBytes != null) {
-                append("[ \"$(stat -c %s ").append(shellQuote(source)).append(")\" -le ")
-                    .append(maxCopyBytes).append(" ] || exit 22; ")
-            }
-            append("cp ").append(shellQuote(source)).append(' ')
-                .append(shellQuote(destination.absolutePath)).append(" || exit 23")
-        }
+        // 大小已在 probe 阶段用 Long 比较过，这里只做复制。
+        ImageSourceKind.File ->
+            "cp -- ${shellQuote(source)} ${shellQuote(destination.absolutePath)} || exit $EXIT_STAGE_FAILED"
         ImageSourceKind.ContentUri -> if (maxCopyBytes != null) {
-            "content read --uri ${shellQuote(source)} 2>/dev/null | " +
-                "head -c ${maxCopyBytes + 1L} > ${shellQuote(destination.absolutePath)} && " +
-                "([ \"$(stat -c %s ${shellQuote(destination.absolutePath)})\" -le $maxCopyBytes ] || exit 22)"
+            val readLimit = maxCopyBytes.coerceAtMost(Long.MAX_VALUE - 1L) + 1L
+            // pipefail 防止 content read 失败被 head -c 的 0 退出码吞掉。
+            "set -o pipefail 2>/dev/null; " +
+                "content read --uri ${shellQuote(source)} 2>/dev/null | " +
+                "head -c $readLimit > ${shellQuote(destination.absolutePath)} || exit $EXIT_STAGE_FAILED"
         } else {
-            "content read --uri ${shellQuote(source)} 2>/dev/null > ${shellQuote(destination.absolutePath)} || exit 23"
+            "content read --uri ${shellQuote(source)} 2>/dev/null > ${shellQuote(destination.absolutePath)} || exit $EXIT_STAGE_FAILED"
         }
     }
 
@@ -156,10 +179,14 @@ internal class AgentImageTools(
             ?.takeIf { it.isDirectory || it.mkdirs() }
             ?: context.cacheDir
 
-    private fun copyFailure(result: BoundedRootCommandExecutor.Result): String = when (result.exitCode) {
-        21 -> error("IMAGE_SOURCE_UNAVAILABLE", "图片源文件不存在或当前不可读")
-        22 -> error("IMAGE_INSUFFICIENT_STORAGE", "设备可用存储空间不足，无法暂存图片")
-        23 -> error("IMAGE_STAGE_FAILED", "Root 无法将图片复制到 Fta 临时缓存")
+    private fun copyFailure(result: BoundedRootCommandExecutor.Result): String = when {
+        result.errorCode == "ROOT_REQUIRED" || result.errorCode == "ROOT_UNAVAILABLE" ->
+            error("IMAGE_ACCESS_DENIED", "Fta 无法读取此图片；请先通过文件选择器导入或授予读取权限")
+        result.exitCode == EXIT_SOURCE_UNAVAILABLE ->
+            error("IMAGE_SOURCE_UNAVAILABLE", "图片源文件不存在或当前不可读")
+        result.exitCode == EXIT_STAGE_FAILED ->
+            error("IMAGE_STAGE_FAILED", "Root 无法将图片复制到 Fta 临时缓存")
+        result.timedOut -> error("IMAGE_STAGE_TIMEOUT", "读取图片超时")
         else -> error("IMAGE_UNAVAILABLE", "图片读取失败")
     }
 
@@ -180,5 +207,8 @@ internal class AgentImageTools(
 
     private companion object {
         const val READ_TIMEOUT_MS = 15_000L
+        const val ROOT_COMMAND_MAX_OUTPUT_BYTES = 8 * 1024
+        const val EXIT_SOURCE_UNAVAILABLE = 21
+        const val EXIT_STAGE_FAILED = 23
     }
 }

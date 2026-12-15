@@ -223,6 +223,8 @@ internal fun ContextUsageStatsPopoverPopup(
     onAnchorVisibilityChange: (Boolean) -> Unit = {},
     /** 触发浮层的圆环矩形；给了就按它反推位置，不再靠 anchorBounds。 */
     anchorRect: Rect? = null,
+    /** 输入栏容器顶部（窗口坐标）；浮层底边贴它上方，键盘抬起时随之移动。 */
+    inputContainerTopPx: Float = 0f,
 ) {
     val stats = usage.sessionStats
     val cacheHit = if (stats.promptTokens > 0 && stats.cachedTokens > 0) {
@@ -243,6 +245,7 @@ internal fun ContextUsageStatsPopoverPopup(
         onDismissed = { onAnchorVisibilityChange(false) },
         onAttach = { onAnchorVisibilityChange(true) },
         anchorRect = anchorRect,
+        inputContainerTopPx = inputContainerTopPx,
     ) {
         StatsSectionHeader(
             icon = ChatActionIcons.Database,
@@ -443,6 +446,8 @@ internal fun ChatStatsPopoverPopup(
     anchorHidden: Boolean = true,
     /** 触发浮层的圆环矩形（窗口坐标）。比 anchorBounds 精确：锚点被隐藏后仍可用。 */
     anchorRect: Rect? = null,
+    /** 输入栏容器顶部（窗口坐标）。>0 时浮层底边贴它上方，不再用固定 clearance。 */
+    inputContainerTopPx: Float = 0f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -456,10 +461,16 @@ internal fun ChatStatsPopoverPopup(
     val anchorClearancePx = with(density) { 22.dp.roundToPx() }
     val marginPx = with(density) { 12.dp.roundToPx() }
     val baseCap = ((windowHeightPx - imeBottomPx) * 0.92f - anchorBandPx).coerceAtLeast(160f)
+    // 以输入栏容器顶部为硬上界：卡片底边不越过它，键盘抬起时一起上移。
+    val containerCap = if (inputContainerTopPx > 0f) {
+        (inputContainerTopPx - marginPx - marginPx).coerceAtLeast(160f)
+    } else {
+        Float.MAX_VALUE
+    }
     val anchorCap = anchorRect?.let { (it.top - anchorClearancePx - marginPx).coerceAtLeast(160f) } ?: Float.MAX_VALUE
-    val maxCardHeight = with(density) { minOf(baseCap, anchorCap).toDp() }
-    val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect) {
-        StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect)
+    val maxCardHeight = with(density) { minOf(baseCap, containerCap, anchorCap).toDp() }
+    val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect, inputContainerTopPx) {
+        StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect, inputContainerTopPx)
     }
     DisposableEffect(Unit) {
         onAttach()
@@ -685,6 +696,8 @@ private class StatsPopoverPositionProvider(
     private val anchorHidden: Boolean = false,
     /** 触发浮层的圆环矩形；非空时以它的底边为锚点，紧贴现成位置。 */
     private val anchorRect: Rect? = null,
+    /** 输入栏容器顶部；>0 时浮层底边严格贴它上方 marginPx。 */
+    private val inputContainerTopPx: Float = 0f,
 ) : PopupPositionProvider {
     private val marginPx = with(density) { 12.dp.roundToPx() }
     private val verticalGapPx = with(density) { 8.dp.roundToPx() }
@@ -712,8 +725,13 @@ private class StatsPopoverPositionProvider(
             // 水平居中（不再跟着圆环的 left 偏到一边）；垂直固定在圆环上方，
             // 高度已按 anchorCap 封顶，所以底边不会压回输入栏。
             val centeredX = ((windowSize.width - popupContentSize.width) / 2).coerceIn(minX, maxX)
-            val y = (rect.top.toInt() - popupContentSize.height - anchorClearancePx)
-                .coerceAtLeast(marginPx)
+            // 有输入栏顶部就用它当底边基准：y 使卡片底边恰好停在 containerTop - marginPx。
+            // 这样键盘抬起、输入栏长高、字体变化都不影响，不需要按圆环 top 猜 clearance。
+            val y = if (inputContainerTopPx > 0f) {
+                (inputContainerTopPx.toInt() - marginPx - popupContentSize.height).coerceAtLeast(marginPx)
+            } else {
+                (rect.top.toInt() - popupContentSize.height - anchorClearancePx).coerceAtLeast(marginPx)
+            }
             return IntOffset(centeredX, y)
         }
 

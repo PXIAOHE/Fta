@@ -2,7 +2,11 @@ package io.github.mangi.eta.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +21,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.app.LocalEtaTopLayer
+import top.yukonga.miuix.kmp.window.LocalWindowComponentFrame
+import top.yukonga.miuix.kmp.window.WindowComponentFrame
 
 /**
  * 全窗口顶层承载器状态：将页内弹层提升到根宿主，避免被顶栏、导航容器或侧栏裁剪或遮挡。
@@ -62,14 +69,28 @@ internal fun EtaTopLayerHost(
             currentOnActiveOverlayChanged(false)
         }
     }
-    Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier.onSizeChanged { size ->
-                currentOnActiveOverlayChanged(size.width > 0 && size.height > 0)
-            },
-        ) {
-            state.entries.forEach { entry ->
-                key(entry) { entry.content(this) }
+    // Miuix GlassPopupSurface 默认安全区只有 systemBars + displayCutout，不含软键盘（ime）。
+    // 在顶层承载器里把 ime 并入 LocalWindowComponentFrame，所有玻璃浮层在键盘弹起时自动避让，
+    // 不用再在每个 popup 里各算一遍坐标（上游 3a4bd0ee2a 的做法）。
+    val existingFrame = LocalWindowComponentFrame.current
+    val imeInsets = WindowInsets.ime
+    val popupFrame = remember(existingFrame, imeInsets) {
+        WindowComponentFrame(
+            insets = existingFrame?.insets?.union(imeInsets) ?: imeInsets,
+            topCornerRadius = existingFrame?.topCornerRadius ?: 0.dp,
+            bottomCornerRadius = existingFrame?.bottomCornerRadius ?: 0.dp,
+        )
+    }
+    CompositionLocalProvider(LocalWindowComponentFrame provides popupFrame) {
+        Box(modifier = modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier.onSizeChanged { size ->
+                    currentOnActiveOverlayChanged(size.width > 0 && size.height > 0)
+                },
+            ) {
+                state.entries.forEach { entry ->
+                    key(entry) { entry.content(this) }
+                }
             }
         }
     }

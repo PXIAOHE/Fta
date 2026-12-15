@@ -29,6 +29,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun AgentContextUsageButton(
     usage: AgentContextUsageUi,
+    /** 输入栏容器顶部（窗口坐标）。浮层底边以它为基准，键盘抬起时跟着一起上移。 */
+    inputContainerTopPx: Float = 0f,
     onCompact: () -> Unit = {},
     canCompact: Boolean = false,
     /** 紧凑模式：环缩到与「tok/s」文字同高、命中区收紧，用于输入框顶部那一行。 */
@@ -109,6 +111,7 @@ internal fun AgentContextUsageButton(
                 summaryText = summary,
                 detailText = detail,
                 bottomInsetPx = bottomInsetPx,
+                inputContainerTopPx = inputContainerTopPx,
                 anchorRect = ringBounds.takeIf { it != androidx.compose.ui.geometry.Rect.Zero },
                 onAnchorVisibilityChange = { anchorVisible = !it },
                 canCompact = canCompact,

@@ -528,6 +528,7 @@ internal fun AgentChatInputBar(
                     if (showContextUsage && contextUsage.contextTokens != null) {
                         AgentContextUsageButton(
                             usage = contextUsage,
+                            inputContainerTopPx = inputContainerTopPx,
                             onCompact = onCompactContext,
                             canCompact = canCompactContext && !isStreaming,
                             compact = true,
