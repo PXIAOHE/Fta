@@ -124,6 +124,22 @@ internal object MagpieUpdater {
         DownloadProgress(downloaded, total, percent)
     }
 
+    /**
+     * 是否已有一次本体更新在跑：magpie.dl 存在且日志还没有 EXIT 结束标记。
+     *
+     * 进页面时用它自动接管进度显示 —— 之前只有点按钮那次会 `updating = true`，
+     * 退出再进来就看不到进度了（真机反馈）。
+     */
+    suspend fun isUpdateRunning(expectedBytes: Long = 0L): Boolean = withContext(Dispatchers.IO) {
+        val dataDir = MagpieController.dataDirOrNull() ?: return@withContext false
+        val stat = run("stat -c %s $dataDir/bin/magpie.dl 2>/dev/null || echo 0", 8_000L)
+        val downloaded = stat.stdout.trim().toLongOrNull() ?: 0L
+        if (downloaded <= 0L) return@withContext false
+        // 文件在，还要确认日志里没有结束标记（EXIT=0/3/其它都算已结束）
+        val tail = run("tail -n 6 $dataDir/run/bin-update.log 2>/dev/null", 8_000L).stdout
+        exitCodeOf(tail) == null
+    }
+
     /** 后台执行 bin-update.sh（下载 60+ MB，可能几分钟），日志落 run/bin-update.log。 */
     suspend fun startUpdate(): String = withContext(Dispatchers.IO) {
         val moduleDir = MagpieController.moduleDirOrNull() ?: return@withContext "没有安装 Magpie"

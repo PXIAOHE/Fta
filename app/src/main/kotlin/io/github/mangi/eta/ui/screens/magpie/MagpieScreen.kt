@@ -134,6 +134,15 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 updateInfo = MagpieUpdater.check(current.version)
                 updateCheckedAt = nowLabel()
             }
+            // 已有更新在跑（比如上次点完退出去了）→ 直接接管进度显示
+            if (current.installed && !updating) {
+                val total = updateInfo?.expectedBytes ?: 0L
+                if (MagpieUpdater.isUpdateRunning(total)) {
+                    updateProgress = MagpieUpdater.downloadProgress(total)
+                    updateLog = MagpieUpdater.updateLogTail(6)
+                    updating = true
+                }
+            }
             if (current.installed && moduleInfo == null && !moduleBusy) {
                 moduleBusy = true
                 moduleInfo = MagpieUpdater.checkModule()
@@ -151,10 +160,14 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     LaunchedEffect(updating) {
         if (!updating) return@LaunchedEffect
         val total = updateInfo?.expectedBytes ?: 0L
-        var waited = 0
-        while (waited < 600_000) {
+        // 只要还在下载就一直转，不再 600 秒硬停（92 MB 慢时确实可能超 10 分钟）。
+        // 退出条件只有三个：EXIT=0 成功、其它非 3 的 EXIT 失败、或连续 3 分钟毫无变化。
+        var idleTicks = 0
+        var lastBytes = -1L
+        var lastTail = ""
+        var sawBusy = false
+        while (true) {
             delay(1200)
-            waited += 1200
             val fresh = MagpieUpdater.downloadProgress(total)
             val prev = updateProgress
             // 下载完成后脚本会把 magpie.dl 挪走/删掉，stat 立刻回 0 ——
@@ -166,20 +179,32 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
             updateLog = tail
             val exit = MagpieUpdater.exitCodeOf(tail)
-            if (exit != null) {
-                // 非 0 必须说出来：EXIT=3 是「已有更新在跑」，其它是下载/校验失败。
-                // 以前一律静默 break，界面表现就是进度条闪一下就没了。
-                when (exit) {
-                    0 -> {
-                        // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
-                        updateLog = ""
-                        updateInfo = null
-                        updateCheckedAt = nowLabel()
-                        Toast.makeText(context, "网关已更新", Toast.LENGTH_SHORT).show()
-                    }
-                    3 -> Toast.makeText(context, "已有更新在跑（EXIT=3），本次跳过", Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(context, "网关更新未完成（EXIT=$exit），详情见下方日志", Toast.LENGTH_LONG).show()
-                }
+            if (exit == 0) {
+                updateLog = ""
+                updateInfo = null
+                updateCheckedAt = nowLabel()
+                Toast.makeText(context, "网关已更新", Toast.LENGTH_SHORT).show()
+                break
+            }
+            if (exit != null && exit != 3) {
+                Toast.makeText(context, "网关更新未完成（EXIT=$exit），详情见下方日志", Toast.LENGTH_LONG).show()
+                break
+            }
+            if (exit == 3 && !sawBusy) {
+                // 另一个更新进程在跑：不退出，继续跟它的下载进度。
+                sawBusy = true
+                Toast.makeText(context, "已有更新在跑，继续跟进进度", Toast.LENGTH_SHORT).show()
+            }
+            val bytes = updateProgress?.downloaded ?: 0L
+            if (bytes == lastBytes && tail == lastTail) {
+                idleTicks += 1
+            } else {
+                idleTicks = 0
+                lastBytes = bytes
+                lastTail = tail
+            }
+            if (idleTicks >= 150) {   // 3 分钟既没字节增长也没日志变化 → 认为卡死
+                Toast.makeText(context, "更新似乎已停止（3 分钟无进展），详见下方日志", Toast.LENGTH_LONG).show()
                 break
             }
         }
@@ -463,10 +488,13 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         summary = when {
                             updating -> {
                                 val p = updateProgress
-                                if (p != null && p.total > 0) {
-                                    "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB"
-                                } else {
-                                    "准备下载…"
+                                when {
+                                    p != null && p.total > 0 ->
+                                        "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB"
+                                    // 上游没给资产大小时，至少把已下载量显示出来，别停在「准备下载…」
+                                    p != null && p.downloaded > 0L ->
+                                        "下载中 · 已下载 ${p.downloaded / 1048576} MB"
+                                    else -> "准备下载…"
                                 }
                             }
                             updateBusy == "更新网关" -> "正在后台更新…"
@@ -835,6 +863,15 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 updateInfo = MagpieUpdater.check(current.version)
                 updateCheckedAt = nowLabel()
             }
+            // 已有更新在跑（比如上次点完退出去了）→ 直接接管进度显示
+            if (current.installed && !updating) {
+                val total = updateInfo?.expectedBytes ?: 0L
+                if (MagpieUpdater.isUpdateRunning(total)) {
+                    updateProgress = MagpieUpdater.downloadProgress(total)
+                    updateLog = MagpieUpdater.updateLogTail(6)
+                    updating = true
+                }
+            }
             if (current.installed && moduleInfo == null && !moduleBusy) {
                 moduleBusy = true
                 moduleInfo = MagpieUpdater.checkModule()
@@ -849,9 +886,14 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     LaunchedEffect(updating) {
         if (!updating) return@LaunchedEffect
         val total = updateInfo?.expectedBytes ?: 0L
-        var waited = 0
-        while (waited < 600_000) {
-            delay(1200); waited += 1200
+        // 只要还在下载就一直转，不再 600 秒硬停（92 MB 慢时确实可能超 10 分钟）。
+        // 退出条件只有三个：EXIT=0 成功、其它非 3 的 EXIT 失败、或连续 3 分钟毫无变化。
+        var idleTicks = 0
+        var lastBytes = -1L
+        var lastTail = ""
+        var sawBusy = false
+        while (true) {
+            delay(1200)
             val fresh = MagpieUpdater.downloadProgress(total)
             val prev = updateProgress
             // 下载完成后脚本会把 magpie.dl 挪走/删掉，stat 立刻回 0 ——
@@ -863,20 +905,32 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
             updateLog = tail
             val exit = MagpieUpdater.exitCodeOf(tail)
-            if (exit != null) {
-                // 非 0 必须说出来：EXIT=3 是「已有更新在跑」，其它是下载/校验失败。
-                // 以前一律静默 break，界面表现就是进度条闪一下就没了。
-                when (exit) {
-                    0 -> {
-                        // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
-                        updateLog = ""
-                        updateInfo = null
-                        updateCheckedAt = nowLabel()
-                        Toast.makeText(context, "网关已更新", Toast.LENGTH_SHORT).show()
-                    }
-                    3 -> Toast.makeText(context, "已有更新在跑（EXIT=3），本次跳过", Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(context, "网关更新未完成（EXIT=$exit），详情见下方日志", Toast.LENGTH_LONG).show()
-                }
+            if (exit == 0) {
+                updateLog = ""
+                updateInfo = null
+                updateCheckedAt = nowLabel()
+                Toast.makeText(context, "网关已更新", Toast.LENGTH_SHORT).show()
+                break
+            }
+            if (exit != null && exit != 3) {
+                Toast.makeText(context, "网关更新未完成（EXIT=$exit），详情见下方日志", Toast.LENGTH_LONG).show()
+                break
+            }
+            if (exit == 3 && !sawBusy) {
+                // 另一个更新进程在跑：不退出，继续跟它的下载进度。
+                sawBusy = true
+                Toast.makeText(context, "已有更新在跑，继续跟进进度", Toast.LENGTH_SHORT).show()
+            }
+            val bytes = updateProgress?.downloaded ?: 0L
+            if (bytes == lastBytes && tail == lastTail) {
+                idleTicks += 1
+            } else {
+                idleTicks = 0
+                lastBytes = bytes
+                lastTail = tail
+            }
+            if (idleTicks >= 150) {   // 3 分钟既没字节增长也没日志变化 → 认为卡死
+                Toast.makeText(context, "更新似乎已停止（3 分钟无进展），详见下方日志", Toast.LENGTH_LONG).show()
                 break
             }
         }
@@ -1103,7 +1157,11 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     CouiPreference(title = "更新网关到 ${updateInfo?.remote}",
                         summary = if (updating) {
                             val p = updateProgress
-                            if (p != null && p.total > 0) "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB" else "准备下载…"
+                            when {
+                                p != null && p.total > 0 -> "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB"
+                                p != null && p.downloaded > 0L -> "下载中 · 已下载 ${p.downloaded / 1048576} MB"
+                                else -> "准备下载…"
+                            }
                         } else buildString {
                             append("后台下载替换 bin/magpie")
                             val size = formatBytes(updateInfo?.expectedBytes ?: 0L)
