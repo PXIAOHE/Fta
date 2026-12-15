@@ -57,6 +57,54 @@ internal class AgentLoop(
     )
 
     private var availableToolNames = emptySet<String>()
+
+    /** 已收口的旧工具名 → 现在该用的入口，只用于报错时提示，不参与分发。 */
+    private val CONSOLIDATED_NAME_HINTS = mapOf(
+        "observe_screen" to "screen（action=observe）",
+        "wait_for_text" to "screen（action=wait_text）",
+        "wait_for_package" to "screen（action=wait_package）",
+        "wait" to "screen（action=wait）",
+        "tap" to "pointer（action=tap）",
+        "tap_area" to "pointer（action=tap_area）",
+        "long_press" to "pointer（action=long_press）",
+        "swipe" to "pointer（action=swipe）",
+        "scroll" to "pointer（action=scroll）",
+        "tap_element" to "element（action=tap）",
+        "long_press_element" to "element（action=long_press）",
+        "scroll_element" to "element（action=scroll）",
+        "type_text" to "input（action=text）",
+        "press_key" to "input（action=key）",
+        "get_clipboard" to "clipboard（action=get）",
+        "set_clipboard" to "clipboard（action=set）",
+        "launch_app" to "app（action=launch）",
+        "search_apps" to "app（action=search）",
+        "open_uri" to "app（action=uri）",
+        "open_system_panel" to "app（action=panel）",
+        "present_to_user" to "present（action=show）",
+        "release_gui" to "present（action=release）",
+        "get_device_state" to "device_info（sub_action=get_device_state）",
+        "get_display_state" to "device_info（sub_action=get_display_state）",
+        "get_sound_state" to "device_info（sub_action=get_sound_state）",
+        "get_flashlight" to "device_info（sub_action=get_flashlight）",
+        "get_hotspot" to "device_info（sub_action=get_hotspot）",
+        "get_setting" to "device_info（sub_action=get_setting）",
+        "inspect_app" to "device_info（sub_action=inspect_app）",
+        "device_status" to "device_info（sub_action=device_status）",
+        "network_info" to "device_info（sub_action=network_info）",
+        "top_memory_apps" to "device_info（sub_action=top_memory_apps）",
+        "top_storage_apps" to "device_info（sub_action=top_storage_apps）",
+        "set_brightness" to "device_control（sub_action=set_brightness）",
+        "set_screen_timeout" to "device_control（sub_action=set_screen_timeout）",
+        "set_sound_mode" to "device_control（sub_action=set_sound_mode）",
+        "set_do_not_disturb" to "device_control（sub_action=set_do_not_disturb）",
+        "set_volume" to "device_control（sub_action=set_volume）",
+        "media_control" to "device_control（sub_action=media_control）",
+        "set_flashlight" to "device_control（sub_action=set_flashlight）",
+        "set_hotspot" to "device_control（sub_action=set_hotspot）",
+        "set_device_state" to "device_control（sub_action=set_device_state）",
+        "set_setting" to "device_control（sub_action=set_setting）",
+        "app_state_control" to "device_control（sub_action=app_state_control）",
+    )
     private val accumulatedReasoning = StringBuilder()
     private val thinkingBlockStartMs = mutableMapOf<Pair<Int, Int>, Long>()
     private val sensitiveToolCallIds = linkedSetOf<String>()
@@ -601,11 +649,17 @@ internal class AgentLoop(
     ): ToolOutcome {
         runController.throwIfCancelled()
         if (toolCall.name !in availableToolNames) {
+            // 报错要能让模型自己改对：附上「旧名 → 新入口」的提示（本次实测 wait 就是这种情况），
+            // 并列出本轮真正可用的工具名，避免模型反复发同一个错名字。
+            val consolidationHint = CONSOLIDATED_NAME_HINTS[toolCall.name]?.let {
+                "「${toolCall.name}」已合并到 $it；"
+            }.orEmpty()
+            val available = availableToolNames.sorted().joinToString(", ")
             return rejectedToolOutcome(
                 round = round,
                 toolCall = toolCall,
                 code = "TOOL_NOT_AVAILABLE",
-                message = "工具未在本轮能力目录中提供，请使用当前可用工具",
+                message = "${consolidationHint}工具未在本轮能力目录中提供。本轮可用工具：$available",
             )
         }
         val roundCall = if (toolCall.round == round) toolCall else toolCall.copy(round = round)
