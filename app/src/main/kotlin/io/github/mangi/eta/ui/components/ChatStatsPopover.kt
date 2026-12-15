@@ -451,10 +451,12 @@ internal fun ChatStatsPopoverPopup(
     // 高度上限取两者较小：92% 可用高度 − 锚点带，和「锚点上方到顶 margin」之间的空间。
     // 不按后者封顶时，卡片会顶到屏幕最上方、底边反而压回输入栏（真机仍重叠的根因）。
     val anchorBandPx = with(density) { 56.dp.roundToPx() }
-    val gapPx = with(density) { 8.dp.roundToPx() }
+    // 圆环在输入卡内部：卡片上沿比圆环 top 还高约 10dp（卡片 padding 8dp + 行内居中 2dp），
+    // 只留 8dp 间隙仍会碰到卡片，所以按「圆环 top − 22dp」让出卡片上沿 + 12dp 空隙。
+    val anchorClearancePx = with(density) { 22.dp.roundToPx() }
     val marginPx = with(density) { 12.dp.roundToPx() }
     val baseCap = ((windowHeightPx - imeBottomPx) * 0.92f - anchorBandPx).coerceAtLeast(160f)
-    val anchorCap = anchorRect?.let { (it.top - gapPx - marginPx).coerceAtLeast(160f) } ?: Float.MAX_VALUE
+    val anchorCap = anchorRect?.let { (it.top - anchorClearancePx - marginPx).coerceAtLeast(160f) } ?: Float.MAX_VALUE
     val maxCardHeight = with(density) { minOf(baseCap, anchorCap).toDp() }
     val positionProvider = remember(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect) {
         StatsPopoverPositionProvider(density, imeBottomPx, bottomInsetPx, anchorHidden, anchorRect)
@@ -686,6 +688,8 @@ private class StatsPopoverPositionProvider(
 ) : PopupPositionProvider {
     private val marginPx = with(density) { 12.dp.roundToPx() }
     private val verticalGapPx = with(density) { 8.dp.roundToPx() }
+    /** 圆环在输入卡内部，卡片上沿比圆环 top 高约 10dp；定位时按 22dp 让位。 */
+    private val anchorClearancePx = with(density) { 22.dp.roundToPx() }
 
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -708,7 +712,7 @@ private class StatsPopoverPositionProvider(
             // 水平居中（不再跟着圆环的 left 偏到一边）；垂直固定在圆环上方，
             // 高度已按 anchorCap 封顶，所以底边不会压回输入栏。
             val centeredX = ((windowSize.width - popupContentSize.width) / 2).coerceIn(minX, maxX)
-            val y = (rect.top.toInt() - popupContentSize.height - verticalGapPx)
+            val y = (rect.top.toInt() - popupContentSize.height - anchorClearancePx)
                 .coerceAtLeast(marginPx)
             return IntOffset(centeredX, y)
         }
