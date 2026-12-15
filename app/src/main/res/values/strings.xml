@@ -808,6 +808,13 @@
   <string name="tool_ui_web_page_interaction_331b3f">Web page interaction</string>
   <string name="tool_ui_watch_the_screen_e70f2a">Watch the screen</string>
   <string name="tool_ui_device_status_567a4c">Device status</string>
+  <string name="tool_ui_read_device_state_without_touching_gui">Read device state without touching GUI (device_state, display, sound, flashlight, hotspot, setting, app, status, network, memory, storage)</string>
+  <string name="tool_ui_change_device_state_directly">Change device state directly without GUI (brightness, screen_timeout, sound_mode, do_not_disturb, volume, media, flashlight, hotspot, state, setting, app_state)</string>
+  <string name="tool_ui_calendar_domain_summary">Read and write calendar events (list_calendars, search, read, create, batch_create, update, delete)</string>
+  <string name="tool_ui_personal_search_title">Personal data search</string>
+  <string name="tool_ui_personal_search_summary">Search local personal data by source (bills, messages, contacts, media, files, clipboard, orders, and more)</string>
+  <string name="tool_ui_alarm_domain_summary">Manage system alarms and timers (list_alarms, list_timers, create_alarm, create_timer, update_time, set_enabled, delete)</string>
+  <string name="tool_ui_note_domain_summary">Search, read, create and recycle notes (search, read, create, delete)</string>
   <string name="tool_ui_equipment_environment_1026ec">Equipment environment</string>
   <string name="tool_ui_set_timer_aee60c">Set timer</string>
   <string name="tool_ui_set_alarm_25ca3c">Set alarm</string>
