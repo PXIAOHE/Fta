@@ -166,10 +166,15 @@ internal object AgentActivityCredentialCatalog {
             .put("description", "精确日志 tag，仅字母、数字、下划线、点或连字符。").put("maxLength", 100)
         "level" -> JSONObject().put("type", "string")
             .put("description", "最低优先级，默认 V。")
-            .put("enum", JSONArray("V", "D", "I", "W", "E", "F"))
+            .put("enum", JSONArray().apply { listOf("V", "D", "I", "W", "E", "F").forEach { put(it) } })
         "buffer" -> JSONObject().put("type", "string")
             .put("description", "日志缓冲区，默认 default。")
-            .put("enum", JSONArray("main", "system", "crash", "events", "radio", "all", "default"))
+            .put(
+                "enum",
+                JSONArray().apply {
+                    listOf("main", "system", "crash", "events", "radio", "all", "default").forEach { put(it) }
+                },
+            )
         "since" -> JSONObject().put("type", "string")
             .put("description", "样本中的起始时间，带时区的 ISO 8601。").put("maxLength", 64)
         else -> JSONObject().put("type", "string")
