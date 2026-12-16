@@ -35,6 +35,11 @@ internal object AgentBrowserToolCatalog {
                                             .put("go_forward")
                                             .put("reload")
                                             .put("wait_for_selector")
+                                            .put("evaluate")
+                                            .put("select_option")
+                                            .put("hover")
+                                            .put("press_key")
+                                            .put("page_style")
                                     )
                             )
                             .put(
@@ -116,6 +121,42 @@ internal object AgentBrowserToolCatalog {
                                 JSONObject()
                                     .put("type", "boolean")
                                     .put("description", "screenshot 时是否把截图附给模型直接查看，默认 true。")
+                            )
+                            .put(
+                                "script",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "evaluate：要执行的 JS 函数体，需要用 return 返回结果（可返回字符串/数字/对象/数组）。执行环境是页面的 window 上下文。")
+                            )
+                            .put(
+                                "value",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "select_option：按 <option> 的 value 选中。")
+                            )
+                            .put(
+                                "label",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "select_option：按 <option> 的可见文字选中。")
+                            )
+                            .put(
+                                "key",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "press_key：要发送的按键名，如 Enter、Escape、Tab、ArrowDown、Backspace、Space、PageDown。")
+                            )
+                            .put(
+                                "text_zoom",
+                                JSONObject()
+                                    .put("type", "integer")
+                                    .put("description", "page_style：页面文字缩放百分比 50~200。")
+                            )
+                            .put(
+                                "dark_mode",
+                                JSONObject()
+                                    .put("type", "boolean")
+                                    .put("description", "page_style：强制深色（纯 CSS 注入，不改网页自身样式）。")
                             )
                             .put(
                                 "timeout_ms",

@@ -14,6 +14,12 @@ import android.os.Message
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.ClientCertRequest
+import android.webkit.GeolocationPermissions
+import android.webkit.HttpAuthHandler
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.PermissionRequest
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -96,6 +102,7 @@ internal class AgentBrowserSession(
     private val operationEpoch = AtomicLong(0L)
     private val navigationGeneration = AtomicLong(0L)
     private val pendingDownload = java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
+    private val pendingDialog = java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
 
     private val mutableSnapshots = MutableStateFlow(BrowserSessionSnapshot())
     val snapshots: StateFlow<BrowserSessionSnapshot> = mutableSnapshots.asStateFlow()
@@ -423,6 +430,11 @@ internal class AgentBrowserSession(
                         "go_forward" -> historyNavigation(action, backwards = false)
                         "reload" -> reload()
                         "wait_for_selector" -> waitForSelector(args)
+                        "evaluate" -> evaluate(args)
+                        "select_option" -> selectOptionAction(args)
+                        "hover" -> hoverAction(args)
+                        "press_key" -> pressKeyAction(args)
+                        "page_style" -> pageStyle(args)
                         else -> throw BrowserFailure("INVALID_ACTION", "浏览器 action 无效")
                     }
                 }.getOrElse { throwable -> failureResult(action, throwable) }
@@ -655,6 +667,78 @@ internal class AgentBrowserSession(
                 .put("code", "ELEMENT_NOT_FOUND")
                 .put("message", "等待的网页元素未出现")
         )
+    }
+
+
+    /** 任意 JS：script 是函数体，需要显式 return（返回值自动 JSON 化）。 */
+    private fun evaluate(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val script = args.optString("script").trim()
+        if (script.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "evaluate 缺少 script")
+        val value = evaluateObject(view, script)
+        return toolResult(mergeValue(baseEnvelope("evaluate", true, "ok"), value))
+    }
+
+    /** select_option：给 <select> 按 value 或 label 选中一项并触发 input/change。 */
+    private fun selectOptionAction(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val target = targetFrom(args)
+        val value = args.optString("value").trim().takeIf { it.isNotEmpty() }
+        val label = args.optString("label").trim().takeIf { it.isNotEmpty() }
+        if (value == null && label == null) {
+            throw BrowserFailure("INVALID_ARGUMENT", "select_option 需要 value 或 label")
+        }
+        val result = evaluateObject(
+            view,
+            BrowserDomScripts.selectOption(target.selector, target.x, target.y, value, label),
+        )
+        waitForPostAction()
+        return toolResult(
+            mergeValue(baseEnvelope("select_option", true, "ok"), result)
+                .put("side_effect", "possible"),
+        )
+    }
+
+    /** hover：向目标元素派发 mouseover/mouseenter/mousemove，用于展开悬停菜单。 */
+    private fun hoverAction(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val target = targetFrom(args)
+        val result = evaluateObject(view, BrowserDomScripts.hover(target.selector, target.x, target.y))
+        Thread.sleep(150L)
+        return toolResult(mergeValue(baseEnvelope("hover", true, "ok"), result))
+    }
+
+    /** press_key：向当前焦点元素派发 keydown/keypress/keyup，支持 Enter/Escape/Tab/方向键等。 */
+    private fun pressKeyAction(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val key = args.optString("key").trim()
+        if (key.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "press_key 缺少 key")
+        val result = evaluateObject(view, BrowserDomScripts.pressKey(key))
+        waitForPostAction()
+        return toolResult(
+            mergeValue(baseEnvelope("press_key", true, "ok"), result)
+                .put("side_effect", "possible"),
+        )
+    }
+
+    /** page_style：text_zoom（50~200）与 dark_mode 两个开关。 */
+    private fun pageStyle(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val applied = JSONObject()
+        if (args.has("text_zoom") && !args.isNull("text_zoom")) {
+            val zoom = args.optInt("text_zoom", 100).coerceIn(50, 200)
+            callOnMain { view.settings.textZoom = zoom }
+            applied.put("text_zoom", zoom)
+        }
+        if (args.has("dark_mode") && !args.isNull("dark_mode")) {
+            val dark = args.optBoolean("dark_mode", false)
+            evaluateObject(view, BrowserDomScripts.darkMode(dark))
+            applied.put("dark_mode", dark)
+        }
+        if (applied.length() == 0) {
+            throw BrowserFailure("INVALID_ARGUMENT", "page_style 需要 text_zoom 或 dark_mode")
+        }
+        return toolResult(mergeValue(baseEnvelope("page_style", true, "ok"), applied))
     }
 
     private fun targetFrom(args: JSONObject): BrowserTarget {
@@ -986,10 +1070,23 @@ internal class AgentBrowserSession(
         pendingDownload.getAndSet(null)?.let { download ->
             if (!envelope.has("download")) envelope.put("download", download)
         }
+        pendingDialog.getAndSet(null)?.let { dialog ->
+            if (!envelope.has("dialog")) envelope.put("dialog", dialog)
+        }
         return BrowserToolResult(
             content = BrowserPayloadLimiter.serialize(envelope),
             images = images,
         )
+    }
+
+
+    /** JS 对话框 / 权限请求 / 认证请求：记一条给下一次工具返回带去，避免页面干等。 */
+    private fun recordDialog(kind: String, message: String?, detail: String? = null) {
+        val payload = JSONObject()
+            .put("kind", kind)
+            .put("message", (message ?: "").take(400))
+        if (!detail.isNullOrBlank()) payload.put("detail", detail.take(200))
+        pendingDialog.set(payload)
     }
 
     private fun failureResult(action: String, throwable: Throwable): BrowserToolResult {
@@ -1005,11 +1102,19 @@ internal class AgentBrowserSession(
                 }
             }
         }
-        return errorResult(
-            action = action,
-            code = failure?.code ?: if (throwable is JSONException) "INVALID_ARGUMENT" else "BROWSER_ERROR",
-            message = message,
-            status = failure?.status ?: "error",
+        val fallbackImage = runCatching {
+            val view = webView
+            if (view != null && (committedMainFrameUrl.isNotBlank() || currentUrl.isNotBlank())) {
+                captureViewport(view)
+            } else {
+                null
+            }
+        }.getOrNull()
+        return toolResult(
+            baseEnvelope(action, ok = false, status = failure?.status ?: "error")
+                .put("code", failure?.code ?: if (throwable is JSONException) "INVALID_ARGUMENT" else "BROWSER_ERROR")
+                .put("message", message),
+            images = listOfNotNull(fallbackImage),
         )
     }
 
@@ -1213,6 +1318,66 @@ internal class AgentBrowserSession(
     }
 
     private inner class BrowserChrome : WebChromeClient() {
+        override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean {
+            recordDialog("alert", message, url)
+            runCatching { result?.confirm() }
+            return true
+        }
+
+        override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean {
+            // 默认取消（安全），记录给模型让它知道页面弹过 confirm。
+            recordDialog("confirm", message, url)
+            runCatching { result?.cancel() }
+            return true
+        }
+
+        override fun onJsPrompt(
+            view: WebView?,
+            url: String?,
+            message: String?,
+            defaultValue: String?,
+            result: JsPromptResult?,
+        ): Boolean {
+            recordDialog("prompt", message, defaultValue)
+            runCatching { result?.cancel() }
+            return true
+        }
+
+        override fun onShowFileChooser(
+            view: WebView?,
+            filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
+            fileChooserParams: android.webkit.WebChromeClient.FileChooserParams?,
+        ): Boolean {
+            recordDialog("file_chooser", "页面请求文件上传（当前不支持，已取消）", fileChooserParams?.title)
+            runCatching { filePathCallback?.onReceiveValue(null) }
+            return true
+        }
+
+        override fun onPermissionRequest(request: PermissionRequest?) {
+            recordDialog("permission_request", request?.resources?.joinToString(","), request?.origin?.toString())
+            runCatching { request?.deny() }
+        }
+
+        override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
+            recordDialog("geolocation", "页面请求定位权限（已拒绝）", origin)
+            runCatching { callback?.invoke(origin, false, false) }
+        }
+
+        override fun onReceivedHttpAuthRequest(
+            view: WebView?,
+            handler: HttpAuthHandler?,
+            host: String?,
+            realm: String?,
+        ) {
+            recordDialog("http_auth", "页面需要 HTTP 认证（未提供凭据）", "$host $realm")
+            runCatching { handler?.cancel() }
+        }
+
+        override fun onReceivedClientCertRequest(view: WebView?, request: ClientCertRequest?) {
+            recordDialog("client_cert", "页面要求客户端证书（未提供）", request?.host)
+            runCatching { request?.cancel() }
+        }
+
         override fun onCreateWindow(
             view: WebView?,
             isDialog: Boolean,
@@ -1337,6 +1502,11 @@ internal class AgentBrowserSession(
             "go_forward",
             "reload",
             "wait_for_selector",
+            "evaluate",
+            "select_option",
+            "hover",
+            "press_key",
+            "page_style",
         )
     }
 
