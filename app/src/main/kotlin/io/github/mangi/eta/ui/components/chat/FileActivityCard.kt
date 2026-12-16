@@ -58,6 +58,8 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.terminal.files.DiffLine
 import io.github.mangi.eta.agent.terminal.files.DiffLineKind
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
+import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
+import io.github.mangi.eta.ui.components.blockHorizontalPageSwipe
 import io.github.mangi.eta.ui.components.EtaChoiceChip
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.components.StatusError
@@ -845,7 +847,9 @@ private fun CodeScrollContainer(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    // 横滑 diff 时占住手势，别让对话页翻页手势在 Initial pass 抢走
+                    .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current),
             ) {
                 Column(
                     modifier = Modifier
