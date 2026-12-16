@@ -88,6 +88,13 @@ internal fun AgentBrowserScreen(
         }
     }
 
+    // 打开浏览器页时若一个标签都没有，先建一个空白标签，标签栏不至于空着
+    LaunchedEffect(session) {
+        if (session.tabs.value.isEmpty()) {
+            runCatching { withContext(Dispatchers.IO) { session.newTabFromUser() } }
+        }
+    }
+
     // 编辑期间不覆盖用户输入；非编辑态仅显示域名，进入编辑时还原完整地址。
     LaunchedEffect(address, addressFocused) {
         if (addressFocused) {
@@ -180,14 +187,13 @@ internal fun AgentBrowserScreen(
                 },
                 onClearData = { showClearDataDialog = true },
             )
-            if (tabs.isNotEmpty()) {
-                BrowserTabStrip(
-                    tabs = tabs,
-                    onSelect = { index -> launchBrowserAction { session.switchTabFromUser(index) } },
-                    onClose = { index -> launchBrowserAction { session.closeTabFromUser(index) } },
-                    onNew = { launchBrowserAction { session.newTabFromUser() } },
-                )
-            }
+            // 没有标签时也显示（只剩 + 号），否则空白首页根本找不到新建标签的入口
+            BrowserTabStrip(
+                tabs = tabs,
+                onSelect = { index -> launchBrowserAction { session.switchTabFromUser(index) } },
+                onClose = { index -> launchBrowserAction { session.closeTabFromUser(index) } },
+                onNew = { launchBrowserAction { session.newTabFromUser() } },
+            )
             BrowserWebViewHost(session = session, modifier = Modifier.weight(1f))
         }
     }
