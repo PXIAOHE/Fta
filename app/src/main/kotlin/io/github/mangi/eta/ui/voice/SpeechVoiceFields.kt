@@ -99,7 +99,8 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
             SpeechDeliveryFields(store)
         }
         SpeechNote(
-            stringResource(
+            if (settings.tts == TtsProvider.FISH) "填入 Fish Audio 控制台 Voices 页面的音色 reference_id（模型 UUID），留空将无法播报。"
+            else stringResource(
                 when (settings.tts) {
                     TtsProvider.SYSTEM -> error("System TTS returns early; no voice note")
                     TtsProvider.QWEN -> R.string.speech_qwen_voice_note
@@ -108,7 +109,7 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
                     TtsProvider.MINIMAX -> R.string.speech_minimax_voice_note
                     TtsProvider.MIMO -> R.string.speech_mimo_voice_note
                     TtsProvider.DEEPSEEK -> R.string.speech_deepseek_voice_note
-                    TtsProvider.FISH -> "填入 Fish Audio 控制台 Voices 页面的音色 reference_id（模型 UUID），留空将无法播报。"
+                    TtsProvider.FISH -> error("Fish Audio 已在分支外处理")
                     TtsProvider.NONE -> error("No synthesis provider")
                 },
             ),
