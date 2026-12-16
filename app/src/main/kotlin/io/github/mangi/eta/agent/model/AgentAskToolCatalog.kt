@@ -64,4 +64,89 @@ internal object AgentAskToolCatalog {
             )
             .put("required", JSONArray().put("question").put("options")),
     )
+
+
+    const val ASK_USER_QUESTIONS = "ask_user_question"
+
+    /**
+     * `ask_user_question`：一次问 1~4 道带选项的题（支持多选），
+     * 比 [ASK_USER] 多题模式更适合需要一次性拍板多个偏好的场景。
+     */
+    fun questionsSchema(): JSONObject = AgentToolSchema.function(
+        name = ASK_USER_QUESTIONS,
+        description = "当遇到多个可选方案、风格或配置偏好需要用户拍板时调用，向用户弹出带选项与「其他」输入的原生决策卡片，可一次问 1~4 题。调用后本轮暂停等待用户提交。",
+        parameters = JSONObject()
+            .put("type", "object")
+            .put(
+                "properties",
+                JSONObject()
+                    .put(
+                        "title",
+                        JSONObject().put("type", "string").put("description", "卡片标题（可选）。"),
+                    )
+                    .put(
+                        "questions",
+                        JSONObject()
+                            .put("type", "array")
+                            .put("description", "1 到 4 道题。")
+                            .put(
+                                "items",
+                                JSONObject()
+                                    .put("type", "object")
+                                    .put(
+                                        "properties",
+                                        JSONObject()
+                                            .put(
+                                                "id",
+                                                JSONObject().put("type", "string")
+                                                    .put("description", "题目标识，如 q_1。"),
+                                            )
+                                            .put(
+                                                "question",
+                                                JSONObject().put("type", "string")
+                                                    .put("description", "需要用户拍板的问题。"),
+                                            )
+                                            .put(
+                                                "multi_select",
+                                                JSONObject().put("type", "boolean")
+                                                    .put("description", "是否允许多选，默认 false。"),
+                                            )
+                                            .put(
+                                                "options",
+                                                JSONObject()
+                                                    .put("type", "array")
+                                                    .put("description", "2 到 6 个明确预设选项；客户端会自动追加「其他」输入，不要自己写「其他」项。")
+                                                    .put(
+                                                        "items",
+                                                        JSONObject()
+                                                            .put("type", "object")
+                                                            .put(
+                                                                "properties",
+                                                                JSONObject()
+                                                                    .put(
+                                                                        "label",
+                                                                        JSONObject().put("type", "string")
+                                                                            .put("description", "选项短标题（不要手写 A/B/C 前缀）。"),
+                                                                    )
+                                                                    .put(
+                                                                        "description",
+                                                                        JSONObject().put("type", "string")
+                                                                            .put("description", "选项说明或适用场景。"),
+                                                                    )
+                                                                    .put(
+                                                                        "recommended",
+                                                                        JSONObject().put("type", "boolean")
+                                                                            .put("description", "是否首推。"),
+                                                                    ),
+                                                            )
+                                                            .put("required", JSONArray().put("label")),
+                                                    ),
+                                            ),
+                                    )
+                                    .put("required", JSONArray().put("question").put("options")),
+                            ),
+                    ),
+            )
+            .put("required", JSONArray().put("questions")),
+    )
 }

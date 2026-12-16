@@ -52,6 +52,7 @@ import io.github.mangi.eta.agent.overlay.AgentHapticFeedback
 import io.github.mangi.eta.agent.overlay.AgentOverlayGlow
 import io.github.mangi.eta.agent.overlay.ScreenCornerRadii
 import io.github.mangi.eta.agent.overlay.AgentOverlayCapsule
+import io.github.mangi.eta.agent.overlay.OverlayCapsuleLayoutPolicy
 import io.github.mangi.eta.agent.overlay.AgentOverlayClearance
 import io.github.mangi.eta.agent.overlay.AgentResultCard
 import io.github.mangi.eta.agent.overlay.AgentOverlayPhase
@@ -1644,8 +1645,18 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             ?.currentWindowMetrics
         val screenW = metrics?.bounds?.width() ?: return
         val screenH = metrics?.bounds?.height() ?: return
-        params.x = (params.x + stepX).coerceIn(0, (screenW - view.width).coerceAtLeast(0))
-        params.y = (params.y + stepY).coerceIn(0, (screenH - view.height).coerceAtLeast(0))
+        val clamped = OverlayCapsuleLayoutPolicy.clampDragPosition(
+            rawXPx = params.x + stepX,
+            rawYPx = params.y + stepY,
+            screenWidthPx = screenW,
+            screenHeightPx = screenH,
+            topInsetPx = statusBarHeightPx(),
+            bottomInsetPx = 0,
+            windowWidthPx = view.width,
+            windowHeightPx = view.height,
+        )
+        params.x = clamped.xPx
+        params.y = clamped.yPx
         runCatching { windowManager?.updateViewLayout(view, params) }
         Prefs.localAgentPreferences()?.edit()
             ?.putInt(Prefs.Keys.AGENT_CAPSULE_X, params.x)
@@ -1672,8 +1683,17 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             val metrics = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
                 ?.currentWindowMetrics
             val screenWidth = metrics?.bounds?.width() ?: 0
-            x = if (savedX >= 0) savedX else ((screenWidth - width) / 2).coerceAtLeast(0)
-            y = if (savedY >= 0) savedY else statusBarHeightPx()
+            val screenHeight = metrics?.bounds?.height() ?: 0
+            val topInset = statusBarHeightPx()
+            val fallback = OverlayCapsuleLayoutPolicy.defaultPosition(
+                screenWidthPx = screenWidth,
+                screenHeightPx = screenHeight,
+                topInsetPx = topInset,
+                bottomInsetPx = 0,
+                windowWidthPx = width,
+            )
+            x = if (savedX >= 0) savedX else fallback.xPx
+            y = if (savedY >= 0) savedY else fallback.yPx
             windowAnimations = 0
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         }

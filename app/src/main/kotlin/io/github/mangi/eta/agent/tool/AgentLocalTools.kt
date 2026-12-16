@@ -21,6 +21,7 @@ import io.github.mangi.eta.agent.approval.PolicyEngine
 import io.github.mangi.eta.agent.approval.PolicyVerdict
 import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.agent.ask.AskOption
+import io.github.mangi.eta.agent.ask.AskQuestion
 import io.github.mangi.eta.agent.ask.PendingAsk
 import io.github.mangi.eta.agent.ask.PendingAskStore
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
@@ -310,6 +311,7 @@ internal class AgentLocalTools(
                 ConnectorTools.INSTALL, ConnectorTools.LIST, ConnectorTools.CALL ->
                     textResult(ConnectorTools.execute(context, toolCall.name, args).toString())
                 AgentAskToolCatalog.ASK_USER -> textResult(askUser(args))
+                AgentAskToolCatalog.ASK_USER_QUESTIONS -> textResult(askUserQuestions(args))
                 "search_apps" -> textResult(searchApps(args))
                 "launch_app" -> {
                     publishedObservation.set(PublishedObservation())
@@ -1930,6 +1932,73 @@ internal class AgentLocalTools(
             .put("message", "问题已展示给用户，等待其点选；不要自行编造答案。")
             .toString()
     }
+
+    /** ask_user_question：多题（1~4）+ 每题多选，落到同一套 PendingAsk 存储与卡片 UI。 */
+    private fun askUserQuestions(args: JSONObject): String {
+        val conversation = conversationId
+        if (conversation.isNullOrBlank()) {
+            return errorResult("NO_CONVERSATION", "当前运行没有会话上下文，无法向用户提问")
+        }
+        val array = args.optJSONArray("questions")
+            ?: return errorResult("INVALID_ARGUMENT", "questions 不能为空")
+        val questions = buildList {
+            for (i in 0 until minOf(array.length(), 4)) {
+                val q = array.optJSONObject(i) ?: continue
+                val text = q.optString("question").trim()
+                if (text.isEmpty()) continue
+                val optionsArr = q.optJSONArray("options") ?: continue
+                val options = buildList {
+                    for (j in 0 until minOf(optionsArr.length(), 6)) {
+                        val o = optionsArr.optJSONObject(j) ?: continue
+                        val label = o.optString("label").trim()
+                            .replace(LEADING_OPTION_PREFIX, "").trim()
+                        if (label.isEmpty()) continue
+                        add(
+                            AskOption(
+                                id = "q${i + 1}o${j + 1}",
+                                label = label,
+                                description = o.optString("description").trim(),
+                                recommended = o.optBoolean("recommended", false),
+                            ),
+                        )
+                    }
+                }
+                if (options.size < 2) continue
+                add(
+                    AskQuestion(
+                        id = q.optString("id").trim().ifBlank { "q_${i + 1}" },
+                        question = text,
+                        multiSelect = q.optBoolean("multi_select", false),
+                        options = options,
+                    ),
+                )
+            }
+        }
+        if (questions.isEmpty()) {
+            return errorResult("INVALID_ARGUMENT", "每题至少 2 个有效选项，且 question 不能为空")
+        }
+        val pending = PendingAsk(
+            token = "ask-" + UUID.randomUUID(),
+            conversationId = conversation,
+            question = args.optString("title").trim().ifBlank { questions.first().question },
+            body = "",
+            options = emptyList(),
+            allowMultiple = questions.any { it.multiSelect },
+            questions = questions,
+        )
+        PendingAskStore.init(context)
+        PendingAskStore.put(pending)
+        logger.info("ask_user_question staged: conversation=$conversation questions=${questions.size}")
+        return JSONObject()
+            .put("ok", true)
+            .put("status", "awaiting_user")
+            .put("token", pending.token)
+            .put("question_count", questions.size)
+            .put("message", "选择题卡片已展示给用户，等待其点选提交；不要自行编造答案。")
+            .toString()
+    }
+
+    private val LEADING_OPTION_PREFIX = Regex("^[A-Za-z][.、:：)\\]\\s*")
 
     private fun textResult(content: String): AgentModelClient.ToolResult =
         AgentModelClient.ToolResult(content)

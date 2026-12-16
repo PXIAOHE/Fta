@@ -10,6 +10,16 @@ internal data class AskOption(
     val id: String,
     val label: String,
     val description: String = "",
+    /** 模型标记为首推方案（卡片上给个「推荐」记号）。 */
+    val recommended: Boolean = false,
+)
+
+/** 多题提问里的一道题（对应 ask_user_question 的 questions 数组元素）。 */
+internal data class AskQuestion(
+    val id: String,
+    val question: String,
+    val multiSelect: Boolean = false,
+    val options: List<AskOption> = emptyList(),
 )
 
 /**
@@ -24,6 +34,8 @@ internal data class PendingAsk(
     val body: String = "",
     val options: List<AskOption> = emptyList(),
     val allowMultiple: Boolean = false,
+    /** 非空表示这是一张多题卡：每题各自带选项与多选开关。 */
+    val questions: List<AskQuestion> = emptyList(),
     val createdAtMillis: Long = System.currentTimeMillis(),
     /**
      * 已作答的结果；null 表示还等着用户回答。
@@ -166,25 +178,58 @@ internal object PendingAskStore {
             "options",
             JSONArray().also { array ->
                 pending.options.forEach { option ->
+                    array.put(writeOption(option))
+                }
+            },
+        )
+        .put(
+            "questions",
+            JSONArray().also { array ->
+                pending.questions.forEach { question ->
                     array.put(
                         JSONObject()
-                            .put("id", option.id)
-                            .put("label", option.label)
-                            .put("description", option.description),
+                            .put("id", question.id)
+                            .put("question", question.question)
+                            .put("multiSelect", question.multiSelect)
+                            .put(
+                                "options",
+                                JSONArray().also { inner ->
+                                    question.options.forEach { option -> inner.put(writeOption(option)) }
+                                },
+                            ),
                     )
                 }
             },
         )
 
+    private fun writeOption(option: AskOption): JSONObject = JSONObject()
+        .put("id", option.id)
+        .put("label", option.label)
+        .put("description", option.description)
+        .put("recommended", option.recommended)
+
     private fun parse(json: JSONObject): PendingAsk {
         val options = mutableListOf<AskOption>()
         json.optJSONArray("options")?.let { array ->
             for (index in 0 until array.length()) {
+                options += parseOption(array.getJSONObject(index))
+            }
+        }
+        val questions = mutableListOf<AskQuestion>()
+        json.optJSONArray("questions")?.let { array ->
+            for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
-                options += AskOption(
+                val inner = mutableListOf<AskOption>()
+                item.optJSONArray("options")?.let { optArray ->
+                    for (j in 0 until optArray.length()) {
+                        inner += parseOption(optArray.getJSONObject(j))
+                    }
+                }
+                questions += AskQuestion(
                     id = item.optString("id"),
-                    label = item.optString("label"),
-                    description = item.optString("description"),
+                    question = item.optString("question"),
+                    multiSelect = item.optBoolean("multiSelect"),
+                    options = inner,
                 )
             }
         }
@@ -195,6 +240,7 @@ internal object PendingAskStore {
             body = json.optString("body"),
             options = options,
             allowMultiple = json.optBoolean("allowMultiple"),
+            questions = questions,
             createdAtMillis = json.optLong("createdAtMillis"),
             answer = json.optJSONObject("answer")?.let { answer ->
                 AskAnswer(
@@ -209,4 +255,11 @@ internal object PendingAskStore {
             },
         )
     }
+
+    private fun parseOption(item: JSONObject): AskOption = AskOption(
+        id = item.optString("id"),
+        label = item.optString("label"),
+        description = item.optString("description"),
+        recommended = item.optBoolean("recommended"),
+    )
 }

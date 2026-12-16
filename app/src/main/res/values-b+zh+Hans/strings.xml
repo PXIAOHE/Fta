@@ -2060,4 +2060,5 @@
   <string name="appearance_quick_prompts">自定义快捷词</string>
   <string name="appearance_quick_prompts_summary">%1$d 条 · 点击编辑</string>
   <string name="appearance_quick_prompts_empty">还没添加 · 点击编辑</string>
+  <string name="tool_ask_user">询问用户</string>
 </resources>

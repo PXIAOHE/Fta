@@ -86,6 +86,18 @@ internal fun AskUserCard(
     onEditingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // 多题卡（ask_user_question）走独立渲染，题型较多，单题卡片逻辑保持不动。
+    if (ask.questions.isNotEmpty()) {
+        MultiQuestionAskCard(
+            ask = ask,
+            onSubmit = { text -> onChooseFreeform(text, emptyList()) },
+            onSkip = onSkip,
+            onEditingChanged = onEditingChanged,
+            modifier = modifier,
+        )
+        return
+    }
+
     // 换一张卡就重置勾选，避免把上一题的答案带过来。
     var picked by remember(ask.token) { mutableStateOf(emptySet<String>()) }
     var freeformOpen by remember(ask.token) { mutableStateOf(false) }
