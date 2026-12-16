@@ -40,6 +40,10 @@ internal object AgentBrowserToolCatalog {
                                             .put("hover")
                                             .put("press_key")
                                             .put("page_style")
+                                            .put("wait_for_load")
+                                            .put("click_text")
+                                            .put("cookie")
+                                            .put("tab")
                                     )
                             )
                             .put(
@@ -157,6 +161,56 @@ internal object AgentBrowserToolCatalog {
                                 JSONObject()
                                     .put("type", "boolean")
                                     .put("description", "page_style：强制深色（纯 CSS 注入，不改网页自身样式）。")
+                            )
+                            .put(
+                                "state",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("enum", JSONArray().put("visible").put("hidden"))
+                                    .put("description", "wait_for_selector：等元素出现（visible，默认）还是等它隐藏/消失（hidden）。")
+                            )
+                            .put(
+                                "nth",
+                                JSONObject()
+                                    .put("type", "integer")
+                                    .put("description", "click_text：多個文本匹配时选第几个，从 0 开始，默认 0。")
+                            )
+                            .put(
+                                "pierce",
+                                JSONObject()
+                                    .put("type", "boolean")
+                                    .put("description", "find_elements：是否穿透 shadow DOM 与同源 iframe，默认 false。")
+                            )
+                            .put(
+                                "full_page",
+                                JSONObject()
+                                    .put("type", "boolean")
+                                    .put("description", "screenshot：是否截整页（capturePicture），默认 false 只截视口。")
+                            )
+                            .put(
+                                "op",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("enum", JSONArray().put("list").put("new").put("switch").put("close"))
+                                    .put("description", "tab：操作类型，list / new / switch / close。")
+                            )
+                            .put(
+                                "index",
+                                JSONObject()
+                                    .put("type", "integer")
+                                    .put("description", "tab 的 switch/close：目标 tab 索引（从 0 开始）。")
+                            )
+                            .put(
+                                "cookies",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "cookie：要写入的 cookie，格式 a=1; b=2。留空则读当前 url 的 cookie。")
+                            )
+                            .put(
+                                "block_images",
+                                JSONObject()
+                                    .put("type", "boolean")
+                                    .put("description", "page_style：是否拦截图片请求（省流量，默认 false）。")
                             )
                             .put(
                                 "timeout_ms",

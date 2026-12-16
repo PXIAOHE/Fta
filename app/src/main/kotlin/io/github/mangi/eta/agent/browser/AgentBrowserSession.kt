@@ -103,6 +103,10 @@ internal class AgentBrowserSession(
     private val navigationGeneration = AtomicLong(0L)
     private val pendingDownload = java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
     private val pendingDialog = java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
+    private val tabViews = mutableListOf<WebView>()
+    private var tabIndex = 0
+    @Volatile
+    private var blockImages = false
 
     private val mutableSnapshots = MutableStateFlow(BrowserSessionSnapshot())
     val snapshots: StateFlow<BrowserSessionSnapshot> = mutableSnapshots.asStateFlow()
@@ -435,6 +439,10 @@ internal class AgentBrowserSession(
                         "hover" -> hoverAction(args)
                         "press_key" -> pressKeyAction(args)
                         "page_style" -> pageStyle(args)
+                        "wait_for_load" -> waitForLoad(args)
+                        "click_text" -> clickText(args)
+                        "cookie" -> cookieAction(args)
+                        "tab" -> tabAction(args)
                         else -> throw BrowserFailure("INVALID_ACTION", "浏览器 action 无效")
                     }
                 }.getOrElse { throwable -> failureResult(action, throwable) }
@@ -536,7 +544,11 @@ internal class AgentBrowserSession(
     private fun findElements(args: JSONObject): BrowserToolResult {
         val view = requirePage()
         val selector = validatedSelector(args, required = false)
-        val value = evaluateObject(view, BrowserDomScripts.findElements(selector))
+        val pierce = args.optBoolean("pierce", false)
+        val value = evaluateObject(
+            view,
+            if (pierce) BrowserDomScripts.findElementsDeep(selector) else BrowserDomScripts.findElements(selector),
+        )
         return toolResult(
             mergeValue(baseEnvelope("find_elements", true, "ok"), value)
         )
@@ -589,14 +601,68 @@ internal class AgentBrowserSession(
 
     private fun screenshot(args: JSONObject): BrowserToolResult {
         val view = requirePage()
-        val captured = captureViewport(view)
         val includeImage = args.optBoolean("read_image", true)
+        val fullPage = args.optBoolean("full_page", false)
+        val selector = validatedSelector(args, required = false)
+        val mode = when {
+            fullPage -> "full_page"
+            selector != null -> "element"
+            else -> "viewport"
+        }
+        val captured = when {
+            fullPage -> encodeViewportBitmap(captureFullPageBitmap(view), preview = false)
+            selector != null -> captureElement(view, selector)
+            else -> captureViewport(view)
+        }
         val envelope = baseEnvelope("screenshot", true, "ok")
             .put("image_width", captured.width)
             .put("image_height", captured.height)
             .put("image_bytes", captured.bytes)
+            .put("mode", mode)
+        if (selector != null) envelope.put("selector", selector.take(240))
         val image = captured.takeIf { includeImage }
         return toolResult(envelope, listOfNotNull(image))
+    }
+
+    private fun captureFullPageBitmap(view: WebView): Bitmap = callOnMain {
+        @Suppress("DEPRECATION")
+        val picture = view.capturePicture()
+        val sourceWidth = picture.width.coerceAtLeast(1)
+        val sourceHeight = picture.height.coerceAtLeast(1)
+        val scale = minOf(
+            1f,
+            FULL_PAGE_MAX_WIDTH.toFloat() / sourceWidth,
+            FULL_PAGE_MAX_HEIGHT.toFloat() / sourceHeight,
+        )
+        val width = (sourceWidth * scale).roundToInt().coerceAtLeast(1)
+        val height = (sourceHeight * scale).roundToInt().coerceAtLeast(1)
+        val bitmap = createBitmap(width, height)
+        Canvas(bitmap).also { canvas ->
+            canvas.drawColor(Color.WHITE)
+            canvas.scale(scale, scale)
+            picture.draw(canvas)
+        }
+        bitmap
+    }
+
+    /** 元素级截图：先把元素滚到视口中心，截视口再按 bounding rect 裁切。 */
+    private fun captureElement(view: WebView, selector: String): BrowserImage {
+        val rect = evaluateObject(view, BrowserDomScripts.elementRect(selector))
+        val x = rect.optDouble("x", 0.0)
+        val y = rect.optDouble("y", 0.0)
+        val w = rect.optDouble("w", 0.0)
+        val h = rect.optDouble("h", 0.0)
+        val vw = rect.optDouble("vw", 0.0)
+        val base = captureViewportBitmap(view, preview = false)
+        if (vw <= 0.0 || w <= 0.0 || h <= 0.0) return encodeViewportBitmap(base, preview = false)
+        val scale = base.width / vw.toFloat()
+        val left = (x * scale).roundToInt().coerceIn(0, (base.width - 1).coerceAtLeast(0))
+        val top = (y * scale).roundToInt().coerceIn(0, (base.height - 1).coerceAtLeast(0))
+        val right = ((x + w) * scale).roundToInt().coerceIn(left + 1, base.width)
+        val bottom = ((y + h) * scale).roundToInt().coerceIn(top + 1, base.height)
+        val cropped = Bitmap.createBitmap(base, left, top, right - left, bottom - top)
+        if (cropped !== base) base.recycle()
+        return encodeViewportBitmap(cropped, preview = false)
     }
 
     private fun pageInfo(): BrowserToolResult {
@@ -649,15 +715,18 @@ internal class AgentBrowserSession(
         val view = requirePage()
         val selector = validatedSelector(args, required = true)!!
         val timeout = args.optLong("timeout_ms", 5_000L).coerceIn(500L, 30_000L)
+        val wantHidden = args.optString("state", "visible").trim().lowercase(Locale.ROOT) == "hidden"
         val deadline = System.currentTimeMillis() + timeout
         var state = JSONObject().put("found", false).put("visible", false)
         while (System.currentTimeMillis() < deadline) {
             throwIfInterrupted()
             state = evaluateObject(view, BrowserDomScripts.selectorState(selector))
-            if (state.optBoolean("found")) {
+            val satisfied = if (wantHidden) !state.optBoolean("found") else state.optBoolean("found")
+            if (satisfied) {
                 return toolResult(
                     mergeValue(baseEnvelope("wait_for_selector", true, "ok"), state)
                         .put("selector", selector.take(240))
+                        .put("state", if (wantHidden) "hidden" else "visible")
                 )
             }
             Thread.sleep(250L)
@@ -665,8 +734,109 @@ internal class AgentBrowserSession(
         return toolResult(
             mergeValue(baseEnvelope("wait_for_selector", false, "not_found"), state)
                 .put("code", "ELEMENT_NOT_FOUND")
-                .put("message", "等待的网页元素未出现")
+                .put("message", if (wantHidden) "等待的元素没有隐藏/消失" else "等待的网页元素未出现")
         )
+    }
+
+    /** wait_for_load：等页面 isLoading 变为 false（或超时）。 */
+    private fun waitForLoad(args: JSONObject): BrowserToolResult {
+        val timeout = args.optLong("timeout_ms", 10_000L).coerceIn(500L, 30_000L)
+        val deadline = System.currentTimeMillis() + timeout
+        while (System.currentTimeMillis() < deadline) {
+            throwIfInterrupted()
+            if (!snapshots.value.isLoading) break
+            Thread.sleep(100L)
+        }
+        Thread.sleep(200L)
+        val stillLoading = snapshots.value.isLoading
+        return toolResult(
+            baseEnvelope("wait_for_load", true, if (stillLoading) "timeout" else "ok")
+                .put("is_loading", stillLoading)
+        )
+    }
+
+    /** click_text：按可见文本找可点击元素并点击（无稳定 selector 的站点用）。 */
+    private fun clickText(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val text = args.optString("text").trim()
+        if (text.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "click_text 缺少 text")
+        val nth = args.optInt("nth", 0).coerceAtLeast(0)
+        val value = evaluateObject(view, BrowserDomScripts.clickText(text, nth))
+        waitForPostAction()
+        return toolResult(
+            mergeValue(baseEnvelope("click_text", true, "ok"), value)
+                .put("side_effect", "possible")
+        )
+    }
+
+    /** cookie：无 cookies 参数 → 读当前 url 的 cookie；有 → 逐条 setCookie 并 flush。 */
+    private fun cookieAction(args: JSONObject): BrowserToolResult {
+        val url = args.optString("url").trim()
+        if (url.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "cookie 需要 url")
+        val cm = CookieManager.getInstance()
+        val raw = args.optString("cookies").trim()
+        if (raw.isNotEmpty()) {
+            raw.split(";").map(String::trim).filter(String::isNotEmpty).forEach { pair ->
+                if (pair.contains("=")) cm.setCookie(url, pair)
+            }
+            cm.flush()
+            return toolResult(
+                baseEnvelope("cookie", true, "ok")
+                    .put("url", url)
+                    .put("set", true)
+            )
+        }
+        val value = cm.getCookie(url).orEmpty()
+        return toolResult(
+            baseEnvelope("cookie", true, "ok")
+                .put("url", url)
+                .put("cookies", value.take(4000))
+                .put("cookie_count", if (value.isBlank()) 0 else value.split(";").size)
+        )
+    }
+
+    /** tab：多标签（list / new / switch / close）。 */
+    private fun tabAction(args: JSONObject): BrowserToolResult {
+        val op = args.optString("op", "list").trim().lowercase(Locale.ROOT)
+        return when (op) {
+            "list" -> {
+                val tabs = callOnMain { tabSummariesOnMain() }
+                toolResult(
+                    baseEnvelope("tab", true, "ok")
+                        .put("op", "list")
+                        .put("current", tabIndex)
+                        .put("tabs", tabs)
+                )
+            }
+            "new" -> {
+                val index = newTab()
+                toolResult(
+                    baseEnvelope("tab", true, "ok")
+                        .put("op", "new")
+                        .put("current", index)
+                        .put("tabs", callOnMain { tabSummariesOnMain() })
+                )
+            }
+            "switch" -> {
+                switchTab(args.optInt("index", 0))
+                toolResult(
+                    baseEnvelope("tab", true, "ok")
+                        .put("op", "switch")
+                        .put("current", tabIndex)
+                        .put("url", currentUrl)
+                )
+            }
+            "close" -> {
+                closeTab(args.optInt("index", tabIndex))
+                toolResult(
+                    baseEnvelope("tab", true, "ok")
+                        .put("op", "close")
+                        .put("current", tabIndex)
+                        .put("count", callOnMain { tabViews.size })
+                )
+            }
+            else -> throw BrowserFailure("INVALID_ARGUMENT", "tab 的 op 仅支持 list / new / switch / close")
+        }
     }
 
 
@@ -734,6 +904,10 @@ internal class AgentBrowserSession(
             val dark = args.optBoolean("dark_mode", false)
             evaluateObject(view, BrowserDomScripts.darkMode(dark))
             applied.put("dark_mode", dark)
+        }
+        if (args.has("block_images") && !args.isNull("block_images")) {
+            blockImages = args.optBoolean("block_images", false)
+            applied.put("block_images", blockImages)
         }
         if (applied.length() == 0) {
             throw BrowserFailure("INVALID_ARGUMENT", "page_style 需要 text_zoom 或 dark_mode")
@@ -817,50 +991,189 @@ internal class AgentBrowserSession(
         webView?.let { return it }
         return callOnMain {
             webView ?: run {
-                val base = appContext ?: error("browser context unavailable")
-                val wrapper = MutableContextWrapper(attachedContainer?.context ?: base)
-                val view = WebView(wrapper).apply {
-                    setBackgroundColor(Color.WHITE)
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = true
-                    settings.allowContentAccess = true
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    settings.safeBrowsingEnabled = false
-                    settings.setSupportZoom(true)
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    defaultUserAgent = settings.userAgentString
-                    if (currentDesktopMode) {
-                        applyDesktopModeOnMain(this, true)
-                    }
-                    webViewClient = BrowserClient()
-                    webChromeClient = BrowserChrome()
-                    setDownloadListener { url, _, contentDisposition, mimetype, contentLength ->
-                        runCatching {
-                            pendingDownload.set(
-                                JSONObject()
-                                    .put("url", url.orEmpty())
-                                    .put("mime", mimetype.orEmpty())
-                                    .put("size", contentLength)
-                                    .put("disposition", contentDisposition.orEmpty()),
-                            )
-                        }
-                    }
-                }
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
-                contextWrapper = wrapper
+                val view = createWebViewOnMain()
                 webView = view
-                layoutOffscreenOnMain(view)
-                attachedContainer?.let { attachWebViewOnMain(view, it) }
+                if (tabViews.none { it === view }) {
+                    tabViews.add(view)
+                    tabIndex = tabViews.lastIndex
+                }
                 publishSnapshotOnMain()
                 view
             }
         }
     }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebViewOnMain(): WebView {
+        val base = appContext ?: error("browser context unavailable")
+        val wrapper = MutableContextWrapper(attachedContainer?.context ?: base)
+        val view = WebView(wrapper).apply {
+            setBackgroundColor(Color.WHITE)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.safeBrowsingEnabled = false
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            defaultUserAgent = settings.userAgentString
+            if (currentDesktopMode) {
+                applyDesktopModeOnMain(this, true)
+            }
+            webViewClient = BrowserClient()
+            webChromeClient = BrowserChrome()
+            setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+                runCatching {
+                    val downloadId = enqueueSystemDownload(url.orEmpty(), userAgent, contentDisposition, mimetype)
+                    val payload = JSONObject()
+                        .put("url", url.orEmpty())
+                        .put("mime", mimetype.orEmpty())
+                        .put("size", contentLength)
+                        .put("disposition", contentDisposition.orEmpty())
+                    if (downloadId != null) {
+                        payload.put("download_id", downloadId)
+                        payload.put("saved_to", "Download/" + guessDownloadFileName(url.orEmpty(), contentDisposition))
+                    }
+                    pendingDownload.set(payload)
+                }
+            }
+        }
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        contextWrapper = wrapper
+        layoutOffscreenOnMain(view)
+        attachedContainer?.let { attachWebViewOnMain(view, it) }
+        return view
+    }
+
+    private fun tabSummariesOnMain(): JSONArray = JSONArray().also { array ->
+        tabViews.forEachIndexed { index, tab ->
+            array.put(
+                JSONObject()
+                    .put("index", index)
+                    .put("url", tab.url.orEmpty())
+                    .put("title", tab.title.orEmpty())
+                    .put("current", index == tabIndex),
+            )
+        }
+    }
+
+    private fun newTab(): Int = callOnMain {
+        val container = attachedContainer
+        webView?.let { old -> (old.parent as? ViewGroup)?.removeView(old) }
+        val view = createWebViewOnMain()
+        tabViews.add(view)
+        tabIndex = tabViews.lastIndex
+        webView = view
+        currentUrl = ""
+        currentHost = ""
+        currentTitle = ""
+        currentError = null
+        currentHttpStatus = null
+        currentProgress = 0
+        currentLoading = false
+        currentPageVisible = false
+        committedMainFrameUrl = ""
+        publishSnapshotOnMain()
+        container?.let { runCatching { it.requestLayout() } }
+        tabIndex
+    }
+
+    private fun switchTab(index: Int) {
+        callOnMain {
+            val target = tabViews.getOrNull(index)
+                ?: throw BrowserFailure("INVALID_ARGUMENT", "没有这个 tab 索引")
+            if (target !== webView) {
+                val container = attachedContainer
+                if (container != null) {
+                    webView?.let { old -> (old.parent as? ViewGroup)?.removeView(old) }
+                    if (target.parent == null) {
+                        container.removeAllViews()
+                        container.addView(
+                            target,
+                            ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            ),
+                        )
+                    }
+                }
+                webView = target
+                tabIndex = index
+                currentUrl = target.url.orEmpty()
+                currentHost = hostOf(currentUrl)
+                currentTitle = target.title.orEmpty()
+                committedMainFrameUrl = currentUrl
+                currentError = null
+                currentHttpStatus = null
+                currentProgress = 0
+                currentLoading = false
+                currentPageVisible = currentUrl.isNotBlank()
+                publishSnapshotOnMain()
+            }
+        }
+    }
+
+    private fun closeTab(index: Int) {
+        callOnMain {
+            val target = tabViews.getOrNull(index)
+                ?: throw BrowserFailure("INVALID_ARGUMENT", "没有这个 tab 索引")
+            tabViews.removeAt(index)
+            (target.parent as? ViewGroup)?.removeView(target)
+            runCatching { target.destroy() }
+            if (tabViews.isEmpty()) {
+                webView = null
+                tabIndex = 0
+                clearSessionStateOnMain()
+            } else {
+                tabIndex = index.coerceAtMost(tabViews.lastIndex)
+                val next = tabViews[tabIndex]
+                webView = next
+                currentUrl = next.url.orEmpty()
+                currentHost = hostOf(currentUrl)
+                currentTitle = next.title.orEmpty()
+                committedMainFrameUrl = currentUrl
+                currentError = null
+                currentLoading = false
+                currentPageVisible = currentUrl.isNotBlank()
+                publishSnapshotOnMain()
+            }
+        }
+    }
+
+    private fun guessDownloadFileName(url: String, disposition: String?): String {
+        val fromHeader = disposition
+            ?.substringAfter("filename=", "")
+            ?.substringBefore(";")
+            ?.trim()
+            ?.trim('"')
+            ?.takeIf { it.isNotBlank() }
+        val fromUrl = Uri.parse(url).lastPathSegment?.takeIf { it.isNotBlank() && it.contains('.') }
+        return (fromHeader ?: fromUrl ?: "download.bin").replace('/', '_').take(80)
+    }
+
+    private fun enqueueSystemDownload(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimetype: String?,
+    ): Long? = runCatching {
+        if (url.isBlank()) return@runCatching null
+        val ctx = appContext ?: return@runCatching null
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+            ?: return@runCatching null
+        val name = guessDownloadFileName(url, contentDisposition)
+        val request = android.app.DownloadManager.Request(Uri.parse(url))
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name)
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        if (!userAgent.isNullOrBlank()) request.addRequestHeader("User-Agent", userAgent)
+        if (!mimetype.isNullOrBlank()) request.setMimeType(mimetype)
+        dm.enqueue(request)
+    }.getOrNull()
 
     private fun attachWebViewOnMain(view: WebView, container: ViewGroup) {
         // 前台跟随窗口的硬件加速，不能继承离屏绘制遗留的软件图层。
@@ -892,6 +1205,8 @@ internal class AgentBrowserSession(
 
     private fun destroyWebViewOnMain() {
         val view = webView ?: return
+        tabViews.remove(view)
+        if (tabViews.isEmpty()) tabIndex = 0 else tabIndex = tabIndex.coerceAtMost(tabViews.lastIndex)
         (view.parent as? ViewGroup)?.removeView(view)
         runCatching { view.stopLoading() }
         runCatching { view.clearHistory() }
@@ -1267,6 +1582,16 @@ internal class AgentBrowserSession(
             setNavigationErrorOnMain("NETWORK_ERROR", "页面加载失败，请检查网络连接")
         }
 
+        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+            if (!blockImages) return null
+            val url = request?.url?.toString().orEmpty()
+            val clean = url.substringBefore('?').lowercase(Locale.ROOT)
+            if (IMAGE_SUFFIXES.any { clean.endsWith(it) }) {
+                return WebResourceResponse("image/gif", null, java.io.ByteArrayInputStream(ByteArray(0)))
+            }
+            return null
+        }
+
         override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
             if (view !== webView) {
                 runCatching { handler?.cancel() }
@@ -1477,6 +1802,9 @@ internal class AgentBrowserSession(
         private const val NAVIGATION_TIMEOUT_MS = 25_000L
         private const val JAVASCRIPT_TIMEOUT_MS = 8_000L
         private const val POST_ACTION_TIMEOUT_MS = 10_000L
+        private const val FULL_PAGE_MAX_WIDTH = 720
+        private const val FULL_PAGE_MAX_HEIGHT = 4000
+        private val IMAGE_SUFFIXES = listOf(".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg")
         private const val OFFSCREEN_VIEWPORT_MAX_WIDTH = 1_280
         private const val OFFSCREEN_VIEWPORT_MAX_HEIGHT = 2_400
         private const val PREVIEW_MAX_WIDTH = 480
@@ -1507,6 +1835,10 @@ internal class AgentBrowserSession(
             "hover",
             "press_key",
             "page_style",
+            "wait_for_load",
+            "click_text",
+            "cookie",
+            "tab",
         )
     }
 

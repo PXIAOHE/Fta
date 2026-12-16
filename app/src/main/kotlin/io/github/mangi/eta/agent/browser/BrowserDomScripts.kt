@@ -640,6 +640,91 @@ internal object BrowserDomScripts {
         """.trimIndent()
     }
 
+    fun clickText(text: String, nth: Int): String {
+        val textLiteral = JSONObject.quote(text)
+        return """
+        var wanted = $textLiteral.toLowerCase();
+        var nth = $nth;
+        var nodes = document.querySelectorAll('a,button,[role="button"],input[type="submit"],input[type="button"],summary,[onclick],label');
+        var matches = [];
+        for (var i = 0; i < nodes.length && matches.length < 200; i++) {
+          var el = nodes[i];
+          if (!visible(el)) continue;
+          var label = cleanInline(el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || el.value || '', 200);
+          if (label.toLowerCase().indexOf(wanted) >= 0) matches.push({ el: el, label: label });
+        }
+        if (!matches.length) throw new Error('TARGET_NOT_FOUND');
+        var pick = matches[Math.min(nth, matches.length - 1)];
+        pick.el.scrollIntoView({ block: 'center', inline: 'center' });
+        pick.el.click();
+        return {
+          matches: matches.length,
+          text: pick.label,
+          tag: String(pick.el.tagName || '').toLowerCase(),
+          href: pick.el.getAttribute ? (pick.el.getAttribute('href') || null) : null
+        };
+        """.trimIndent()
+    }
+
+    fun findElementsDeep(selector: String?): String {
+        val selectorLiteral = JSONObject.quote(
+            selector ?: "a,button,input,textarea,select,[role=\"button\"],[role=\"link\"],[contenteditable=\"true\"],[tabindex]"
+        )
+        return """
+        var selector = $selectorLiteral;
+        var elements = [];
+        var scanned = 0;
+        var deadline = Date.now() + 500;
+        var seenRoots = [];
+        function walk(root) {
+          if (!root || Date.now() > deadline) return;
+          var matches;
+          try { matches = root.querySelectorAll(selector); } catch (_) { return; }
+          for (var i = 0; i < matches.length && i < 3000 && elements.length < 16 && Date.now() <= deadline; i++) {
+            scanned++;
+            elements.push(describe(matches[i], deadline));
+          }
+          var all = root.querySelectorAll('*');
+          for (var j = 0; j < all.length && Date.now() <= deadline; j++) {
+            var el = all[j];
+            if (el.shadowRoot && seenRoots.indexOf(el.shadowRoot) < 0) {
+              seenRoots.push(el.shadowRoot);
+              walk(el.shadowRoot);
+            }
+            if (String(el.tagName || '').toLowerCase() === 'iframe') {
+              try {
+                var doc = el.contentDocument;
+                if (doc && seenRoots.indexOf(doc) < 0) {
+                  seenRoots.push(doc);
+                  walk(doc);
+                }
+              } catch (_) {}
+            }
+          }
+        }
+        walk(document);
+        return {
+          selector_used: selector,
+          element_count: elements.length,
+          scanned_elements: scanned,
+          pierced: true,
+          truncated: scanned >= 3000 || elements.length >= 16,
+          elements: elements
+        };
+        """.trimIndent()
+    }
+
+    fun elementRect(selector: String): String {
+        val selectorLiteral = JSONObject.quote(selector)
+        return """
+        var el = document.querySelector($selectorLiteral);
+        if (!el) throw new Error('TARGET_NOT_FOUND');
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        var r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight };
+        """.trimIndent()
+    }
+
     fun selectorState(selector: String): String =
         """
         var matches = document.querySelectorAll(${JSONObject.quote(selector)});
