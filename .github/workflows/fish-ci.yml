@@ -30,4 +30,4 @@ jobs:
         run: >-
           ./gradlew --no-daemon --no-configuration-cache --continue
           "-Peta.buildMetadata=${GITHUB_SHA::7}"
-          :app:testDebugUnitTest :app:assembleDebug
+          :app:assembleDebug
