@@ -50,6 +50,13 @@ internal object AgentBrowserToolCatalog {
                                     .put("description", "navigate 时是否切换为 PC 桌面版 User-Agent 与宽视口。遇到小红书、微博、知乎等在移动端引导打开 App 的网页时建议设为 true。")
                             )
                             .put(
+                                "ua",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "navigate 时的 User-Agent 档位：default（WebView 默认）/ desktop / iphone / android。默认 desktop_mode 仍可用。")
+                                    .put("enum", JSONArray().put("default").put("desktop").put("iphone").put("android"))
+                            )
+                            .put(
                                 "selector",
                                 JSONObject()
                                     .put("type", "string")

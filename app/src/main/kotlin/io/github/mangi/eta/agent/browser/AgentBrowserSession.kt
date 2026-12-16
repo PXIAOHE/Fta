@@ -7,13 +7,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -92,6 +95,7 @@ internal class AgentBrowserSession(
     private val interrupted = AtomicBoolean(false)
     private val operationEpoch = AtomicLong(0L)
     private val navigationGeneration = AtomicLong(0L)
+    private val pendingDownload = java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
 
     private val mutableSnapshots = MutableStateFlow(BrowserSessionSnapshot())
     val snapshots: StateFlow<BrowserSessionSnapshot> = mutableSnapshots.asStateFlow()
@@ -437,6 +441,10 @@ internal class AgentBrowserSession(
         val rawUrl = args.optString("url").trim()
         if (rawUrl.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "navigate 缺少 url")
         val view = ensureWebView()
+        if (args.has("ua") && !args.isNull("ua")) {
+            val profile = args.optString("ua").trim().lowercase(Locale.ROOT)
+            callOnMain { applyUserAgentProfileOnMain(view, profile) }
+        }
         if (args.has("desktop_mode")) {
             val requestedDesktop = args.optBoolean("desktop_mode", false)
             callOnMain {
@@ -697,7 +705,7 @@ internal class AgentBrowserSession(
     private fun waitForPostAction() {
         Thread.sleep(250L)
         val deadline = System.currentTimeMillis() + POST_ACTION_TIMEOUT_MS
-        while (snapshots.value.isLoading && System.currentTimeMillis() < deadline) {
+        while (snapshots.value.isLoading && pendingDownload.get() == null && System.currentTimeMillis() < deadline) {
             throwIfInterrupted()
             Thread.sleep(100L)
         }
@@ -746,6 +754,17 @@ internal class AgentBrowserSession(
                     }
                     webViewClient = BrowserClient()
                     webChromeClient = BrowserChrome()
+                    setDownloadListener { url, _, contentDisposition, mimetype, contentLength ->
+                        runCatching {
+                            pendingDownload.set(
+                                JSONObject()
+                                    .put("url", url.orEmpty())
+                                    .put("mime", mimetype.orEmpty())
+                                    .put("size", contentLength)
+                                    .put("disposition", contentDisposition.orEmpty()),
+                            )
+                        }
+                    }
                 }
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
@@ -799,6 +818,7 @@ internal class AgentBrowserSession(
     }
 
     private fun clearSessionStateOnMain() {
+        pendingDownload.set(null)
         currentUrl = ""
         currentHost = ""
         currentTitle = ""
@@ -961,10 +981,16 @@ internal class AgentBrowserSession(
     private fun toolResult(
         envelope: JSONObject,
         images: List<BrowserImage> = emptyList(),
-    ): BrowserToolResult = BrowserToolResult(
-        content = BrowserPayloadLimiter.serialize(envelope),
-        images = images,
-    )
+    ): BrowserToolResult {
+        // 下载链接被点击后由 DownloadListener 落在这里，下一次工具返回顺带告诉模型
+        pendingDownload.getAndSet(null)?.let { download ->
+            if (!envelope.has("download")) envelope.put("download", download)
+        }
+        return BrowserToolResult(
+            content = BrowserPayloadLimiter.serialize(envelope),
+            images = images,
+        )
+    }
 
     private fun failureResult(action: String, throwable: Throwable): BrowserToolResult {
         val failure = throwable as? BrowserFailure
@@ -1004,6 +1030,26 @@ internal class AgentBrowserSession(
         view.settings.userAgentString = if (enabled) DESKTOP_USER_AGENT else baseUa
         view.settings.useWideViewPort = enabled
         view.settings.loadWithOverviewMode = enabled
+    }
+
+    /** navigate 的 `ua` 参数：default（WebView 默认）/ desktop / iphone / android。 */
+    private fun applyUserAgentProfileOnMain(view: WebView, profile: String) {
+        val baseUa = defaultUserAgent ?: view.settings.userAgentString.also { defaultUserAgent = it }
+        val ua: String
+        var wide = false
+        when (profile) {
+            "desktop", "pc" -> {
+                ua = DESKTOP_USER_AGENT
+                wide = true
+            }
+            "iphone", "ios" -> ua = IPHONE_USER_AGENT
+            "android", "pixel" -> ua = ANDROID_USER_AGENT
+            else -> ua = baseUa
+        }
+        currentDesktopMode = wide
+        view.settings.userAgentString = ua
+        view.settings.useWideViewPort = wide
+        view.settings.loadWithOverviewMode = wide
     }
 
     private fun publishSnapshotOnMain() {
@@ -1116,6 +1162,26 @@ internal class AgentBrowserSession(
             setNavigationErrorOnMain("NETWORK_ERROR", "页面加载失败，请检查网络连接")
         }
 
+        override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
+            if (view !== webView) {
+                runCatching { handler?.cancel() }
+                return
+            }
+            val reason = when (error?.primaryError) {
+                SslError.SSL_EXPIRED -> "证书已过期"
+                SslError.SSL_IDMISMATCH -> "证书域名不匹配"
+                SslError.SSL_NOTYETVALID -> "证书尚未生效"
+                SslError.SSL_UNTRUSTED -> "证书颁发机构不受信任"
+                SslError.SSL_DATE_INVALID -> "证书日期无效"
+                SslError.SSL_INVALID -> "证书无效"
+                else -> "证书不受信任"
+            }
+            runOnMain {
+                runCatching { handler?.cancel() }
+                setNavigationErrorOnMain("SSL_ERROR", "网页证书不受信任（$reason）")
+            }
+        }
+
         override fun onReceivedHttpError(
             view: WebView,
             request: WebResourceRequest,
@@ -1147,6 +1213,46 @@ internal class AgentBrowserSession(
     }
 
     private inner class BrowserChrome : WebChromeClient() {
+        override fun onCreateWindow(
+            view: WebView?,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: Message?,
+        ): Boolean {
+            val host = view ?: return false
+            val msg = resultMsg ?: return false
+            val transport = msg.obj as? WebView.WebViewTransport ?: return false
+            // 用一个临时 WebView 接住 window.open() / target=_blank，
+            // 靠 shouldOverrideUrlLoading 抓到目标 URL 后交主 WebView 加载（我们不做多标签）。
+            val probe = WebView(host.context)
+            probe.webViewClient = object : WebViewClient() {
+                private var handled = false
+
+                private fun open(url: String?) {
+                    if (handled) return
+                    handled = true
+                    if (!url.isNullOrBlank()) {
+                        runOnMain { runCatching { host.loadUrl(url) } }
+                    }
+                    runOnMain { runCatching { probe.destroy() } }
+                }
+
+                override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
+                    open(request?.url?.toString())
+                    return true
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(v: WebView?, url: String?): Boolean {
+                    open(url)
+                    return true
+                }
+            }
+            transport.webView = probe
+            runCatching { msg.sendToTarget() }
+            return true
+        }
+
         override fun onReceivedTitle(view: WebView, title: String?) {
             if (webView !== view) return
             currentTitle = title.orEmpty()
@@ -1213,6 +1319,10 @@ internal class AgentBrowserSession(
         private const val PREVIEW_QUALITY = 60
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val IPHONE_USER_AGENT =
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+        private const val ANDROID_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         private val SUPPORTED_ACTIONS = setOf(
             "navigate",
             "get_readable",
