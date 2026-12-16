@@ -21,6 +21,8 @@ import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ConversationTitleSettings
+import io.github.mangi.eta.data.model.CustomQuickPrompt
+import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.ImageGenSettings
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.model.SubagentSettings
@@ -257,6 +259,10 @@ internal object SettingsDataStore {
     private val APPEARANCE_SHOW_MESSAGE_TIMESTAMP =
         booleanPreferencesKey("appearance_show_message_timestamp")
     private val APPEARANCE_APP_ICON_ID = stringPreferencesKey("appearance_app_icon_id")
+    private val APPEARANCE_EMPTY_STATE_SUGGESTION_MODE =
+        stringPreferencesKey("appearance_empty_state_suggestion_mode")
+    private val APPEARANCE_CUSTOM_QUICK_PROMPTS =
+        stringPreferencesKey("appearance_custom_quick_prompts")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     internal object DefaultUiStyleMigration : DataMigration<Preferences> {
@@ -488,6 +494,14 @@ internal object SettingsDataStore {
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
             showMessageTimestamp = this[APPEARANCE_SHOW_MESSAGE_TIMESTAMP] ?: true,
             appIconId = this[APPEARANCE_APP_ICON_ID] ?: "default",
+            emptyStateSuggestionMode = EmptyStateSuggestionMode.fromPersistedValue(
+                this[APPEARANCE_EMPTY_STATE_SUGGESTION_MODE],
+            ),
+            customQuickPrompts = this[APPEARANCE_CUSTOM_QUICK_PROMPTS]
+                ?.let { raw ->
+                    runCatching { speechJson.decodeFromString<List<CustomQuickPrompt>>(raw) }.getOrNull()
+                }
+                .orEmpty(),
         ),
     )
 
@@ -508,5 +522,8 @@ internal object SettingsDataStore {
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
         this[APPEARANCE_SHOW_MESSAGE_TIMESTAMP] = settings.showMessageTimestamp
         this[APPEARANCE_APP_ICON_ID] = settings.appIconId
+        this[APPEARANCE_EMPTY_STATE_SUGGESTION_MODE] = settings.emptyStateSuggestionMode.persistedValue
+        this[APPEARANCE_CUSTOM_QUICK_PROMPTS] =
+            speechJson.encodeToString(settings.customQuickPrompts)
     }
 }

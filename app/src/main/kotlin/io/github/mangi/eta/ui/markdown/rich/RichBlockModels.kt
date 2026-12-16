@@ -84,6 +84,19 @@ internal data class ImageGridSpec(
     val items: List<ImageGridItemSpec>,
 )
 
+@Immutable
+@Serializable
+internal data class VideoCardSpec(
+    val url: String,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val posterUrl: String? = null,
+    val durationSeconds: Int? = null,
+    val aspectRatio: Float? = null,
+    val referer: String? = null,
+    val sourceUrl: String? = null,
+)
+
 @Serializable
 internal enum class TaskStepState {
     Pending,

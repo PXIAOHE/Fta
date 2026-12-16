@@ -1778,4 +1778,13 @@
         <item quantity="one">%1$d match hidden</item>
         <item quantity="other">%1$d matches hidden</item>
     </plurals>
+  <string name="rich_video_play">Play video</string>
+  <string name="rich_video_pause">Pause video</string>
+  <string name="rich_video_fullscreen">Fullscreen</string>
+  <string name="rich_video_mute">Mute</string>
+  <string name="rich_video_unmute">Unmute</string>
+  <string name="rich_video_open_external">Open externally</string>
+  <string name="rich_video_retry">Retry</string>
+  <string name="rich_video_load_failed">Unable to play video directly</string>
+  <string name="rich_video_web_only_hint">Web link · tap to open externally</string>
 </resources>

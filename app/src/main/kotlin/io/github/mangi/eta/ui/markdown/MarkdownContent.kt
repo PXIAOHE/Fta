@@ -86,6 +86,7 @@ import io.github.mangi.eta.ui.markdown.rich.EtaImageGridCard
 import io.github.mangi.eta.ui.markdown.rich.EtaInteractiveUiCard
 import io.github.mangi.eta.ui.markdown.rich.EtaLineChart
 import io.github.mangi.eta.ui.markdown.rich.EtaTaskStatusCard
+import io.github.mangi.eta.ui.markdown.rich.EtaVideoCard
 import io.github.mangi.eta.ui.markdown.rich.MermaidPreviewCard
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
@@ -258,6 +259,9 @@ private fun MarkdownBlockView(block: MarkdownBlock, scope: MarkdownRenderScope) 
         }
         is MarkdownImageGrid -> DisableSelection {
             EtaImageGridCard(spec = block.spec, style = scope.style)
+        }
+        is MarkdownVideo -> DisableSelection {
+            EtaVideoCard(spec = block.spec, style = scope.style)
         }
         is MarkdownTaskCard -> DisableSelection {
             EtaTaskStatusCard(spec = block.spec, style = scope.style)

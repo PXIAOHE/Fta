@@ -248,6 +248,9 @@ private class BlockConverter(
                 "eta-gallery", "eta-images" -> RichBlockParser.parseImageGrid(rawBody)?.let {
                     return MarkdownImageGrid(node.startOffset, it)
                 }
+                "eta-video", "video" -> RichBlockParser.parseVideoCard(rawBody)?.let {
+                    return MarkdownVideo(node.startOffset, it)
+                }
                 "eta-task", "eta-status" -> RichBlockParser.parseTaskStatus(rawBody)?.let {
                     return MarkdownTaskCard(node.startOffset, it)
                 }

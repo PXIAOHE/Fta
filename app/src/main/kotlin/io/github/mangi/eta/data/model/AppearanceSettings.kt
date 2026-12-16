@@ -19,6 +19,30 @@ data class AppearanceSettings(
     val showMessageTimestamp: Boolean = true,
     /** 桌面图标 id：见 AppIconCatalog，默认经典白。 */
     val appIconId: String = "default",
+    /** 聊天空状态建议：智能推荐、自定义快捷词或完全隐藏。 */
+    val emptyStateSuggestionMode: EmptyStateSuggestionMode = EmptyStateSuggestionMode.SMART,
+    /** 自定义快捷词，最多 6 条。 */
+    val customQuickPrompts: List<CustomQuickPrompt> = emptyList(),
+)
+
+@Serializable
+enum class EmptyStateSuggestionMode(val persistedValue: String) {
+    SMART("smart"),
+    CUSTOM("custom"),
+    HIDDEN("hidden");
+
+    companion object {
+        fun fromPersistedValue(value: String?): EmptyStateSuggestionMode =
+            entries.firstOrNull { it.persistedValue == value } ?: SMART
+    }
+}
+
+@Serializable
+data class CustomQuickPrompt(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val sendImmediately: Boolean = false,
 )
 
 @Serializable

@@ -54,6 +54,7 @@ import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
 import io.github.mangi.eta.ui.components.chat.FileActivityInlineCard
 import io.github.mangi.eta.ui.components.chat.FileActivitySheet
+import io.github.mangi.eta.ui.components.chat.ToolRowTrailingBadge
 import io.github.mangi.eta.ui.components.chat.rememberFileActivityRowPresentation
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
 import io.github.mangi.eta.ui.components.chat.ArchivedTaskListWorkRow
@@ -238,6 +239,14 @@ internal fun ToolActivityRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = if (showTitle) 1.dp else 0.dp),
+                    )
+                }
+            }
+            if (!running) {
+                filePresentation?.badge?.let { badge ->
+                    ToolRowTrailingBadge(
+                        badge = badge,
+                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             }

@@ -1,5 +1,8 @@
 package io.github.mangi.eta.ui.components
 
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.EmptyStateSuggestionCatalog
+import java.util.Locale
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlin.math.abs
@@ -1668,28 +1671,24 @@ private fun EmptyChatState(
 ) {
     val character = LocalRoleplayChat.current
     val isCharacterConversation = character != null
-    val suggestions = listOf(
-        SuggestionItem(
-            title = stringResource(R.string.ui_analyze_current_screen_ebf08f),
-            icon = Icons.Rounded.DocumentScanner,
-            prompt = stringResource(R.string.suggestion_analyze_screen_prompt),
-        ),
-        SuggestionItem(
-            title = stringResource(R.string.ui_open_wechat_6b2c28),
-            icon = Icons.Rounded.RocketLaunch,
-            prompt = stringResource(R.string.suggestion_open_wechat_prompt),
-        ),
-        SuggestionItem(
-            title = stringResource(R.string.ui_browse_the_web_da7afb),
-            icon = Icons.Rounded.Language,
-            prompt = stringResource(R.string.suggestion_browse_web_prompt),
-        ),
-        SuggestionItem(
-            title = stringResource(R.string.ui_check_memory_pressure_2d9600),
-            icon = Icons.Rounded.Terminal,
-            prompt = stringResource(R.string.suggestion_memory_pressure_prompt),
-        ),
-    )
+    val appearance = LocalAppearanceSettings.current
+    val zhUi = remember { Locale.getDefault().language.startsWith("zh") }
+    val suggestions = remember(
+        appearance.emptyStateSuggestionMode,
+        appearance.customQuickPrompts,
+        zhUi,
+    ) {
+        EmptyStateSuggestionCatalog.resolveForDisplay(
+            appearance = appearance,
+            hasScreenAccess = true,
+            recentCrashTimestampMs = null,
+            nowMs = System.currentTimeMillis(),
+            batchSeed = (System.currentTimeMillis() / 60_000L).toInt(),
+            zhUi = zhUi,
+        ).map { entry ->
+            SuggestionItem(title = entry.title, icon = entry.icon, prompt = entry.prompt)
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -1742,7 +1741,7 @@ private fun EmptyChatState(
             }
 
             AnimatedVisibility(
-                visible = showSuggestions && !isCharacterConversation,
+                visible = showSuggestions && !isCharacterConversation && suggestions.isNotEmpty(),
                 enter = fadeIn(
                     animationSpec = tween(durationMillis = 220)
                 ) + slideInVertically(
