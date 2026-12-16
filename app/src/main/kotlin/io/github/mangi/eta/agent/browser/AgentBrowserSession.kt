@@ -1287,6 +1287,21 @@ internal class AgentBrowserSession(
             }
         }
 
+        override fun onReceivedHttpAuthRequest(
+            view: WebView?,
+            handler: HttpAuthHandler?,
+            host: String?,
+            realm: String?,
+        ) {
+            recordDialog("http_auth", "页面需要 HTTP 认证（未提供凭据）", "$host $realm")
+            runCatching { handler?.cancel() }
+        }
+
+        override fun onReceivedClientCertRequest(view: WebView?, request: ClientCertRequest?) {
+            recordDialog("client_cert", "页面要求客户端证书（未提供）", request?.host)
+            runCatching { request?.cancel() }
+        }
+
         override fun onReceivedHttpError(
             view: WebView,
             request: WebResourceRequest,
@@ -1348,7 +1363,7 @@ internal class AgentBrowserSession(
             filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
             fileChooserParams: android.webkit.WebChromeClient.FileChooserParams?,
         ): Boolean {
-            recordDialog("file_chooser", "页面请求文件上传（当前不支持，已取消）", fileChooserParams?.title)
+            recordDialog("file_chooser", "页面请求文件上传（当前不支持，已取消）", fileChooserParams?.title?.toString())
             runCatching { filePathCallback?.onReceiveValue(null) }
             return true
         }
@@ -1361,21 +1376,6 @@ internal class AgentBrowserSession(
         override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
             recordDialog("geolocation", "页面请求定位权限（已拒绝）", origin)
             runCatching { callback?.invoke(origin, false, false) }
-        }
-
-        override fun onReceivedHttpAuthRequest(
-            view: WebView?,
-            handler: HttpAuthHandler?,
-            host: String?,
-            realm: String?,
-        ) {
-            recordDialog("http_auth", "页面需要 HTTP 认证（未提供凭据）", "$host $realm")
-            runCatching { handler?.cancel() }
-        }
-
-        override fun onReceivedClientCertRequest(view: WebView?, request: ClientCertRequest?) {
-            recordDialog("client_cert", "页面要求客户端证书（未提供）", request?.host)
-            runCatching { request?.cancel() }
         }
 
         override fun onCreateWindow(
