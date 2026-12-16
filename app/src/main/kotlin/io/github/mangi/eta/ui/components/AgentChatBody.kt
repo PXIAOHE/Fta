@@ -1672,15 +1672,18 @@ private fun EmptyChatState(
     val character = LocalRoleplayChat.current
     val isCharacterConversation = character != null
     val appearance = LocalAppearanceSettings.current
+    val context = LocalContext.current
+    val hasScreenAccess = remember(context) { isAgentAccessibilityEnabledForSuggestions(context) }
     val zhUi = remember { Locale.getDefault().language.startsWith("zh") }
     val suggestions = remember(
         appearance.emptyStateSuggestionMode,
         appearance.customQuickPrompts,
         zhUi,
+        hasScreenAccess,
     ) {
         EmptyStateSuggestionCatalog.resolveForDisplay(
             appearance = appearance,
-            hasScreenAccess = true,
+            hasScreenAccess = hasScreenAccess,
             recentCrashTimestampMs = null,
             nowMs = System.currentTimeMillis(),
             batchSeed = (System.currentTimeMillis() / 60_000L).toInt(),
@@ -1853,3 +1856,15 @@ private data class SuggestionItem(
 /** 翻页所需的最小水平位移：与侧栏手势同档，必须长距离滑动才切页。 */
 private val PAGE_SWIPE_THRESHOLD_DP = 110.dp
 
+/** 空状态建议里的「分析当前屏幕」只在无障碍服务真正启用时才进候选池。 */
+private fun isAgentAccessibilityEnabledForSuggestions(context: android.content.Context): Boolean {
+    val expected = android.content.ComponentName(
+        context,
+        io.github.mangi.eta.agent.accessibility.AgentAccessibilityService::class.java,
+    ).flattenToString()
+    val enabled = android.provider.Settings.Secure.getString(
+        context.contentResolver,
+        android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+    ).orEmpty()
+    return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+}

@@ -1787,4 +1787,12 @@
   <string name="rich_video_retry">Retry</string>
   <string name="rich_video_load_failed">Unable to play video directly</string>
   <string name="rich_video_web_only_hint">Web link · tap to open externally</string>
+  <string name="appearance_group_empty_state">Empty-state suggestions</string>
+  <string name="appearance_suggestion_mode">Suggestion source</string>
+  <string name="appearance_suggestion_smart">Smart</string>
+  <string name="appearance_suggestion_custom">Custom prompts</string>
+  <string name="appearance_suggestion_hidden">Hidden</string>
+  <string name="appearance_quick_prompts">Custom prompts</string>
+  <string name="appearance_quick_prompts_summary">%1$d prompts · tap to edit</string>
+  <string name="appearance_quick_prompts_empty">No prompts yet · tap to edit</string>
 </resources>

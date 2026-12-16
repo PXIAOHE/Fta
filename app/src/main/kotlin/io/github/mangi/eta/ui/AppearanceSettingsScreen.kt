@@ -1,5 +1,11 @@
 package io.github.mangi.eta.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
+import io.github.mangi.eta.ui.components.chat.QuickPromptsEditorDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -47,6 +53,15 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             AppearanceSettingsRepository.update(transform)
         }
     }
+
+    var showPromptEditor by remember { mutableStateOf(false) }
+
+    val suggestionModes = EmptyStateSuggestionMode.entries
+    val suggestionModeLabels = listOf(
+        stringResource(R.string.appearance_suggestion_smart),
+        stringResource(R.string.appearance_suggestion_custom),
+        stringResource(R.string.appearance_suggestion_hidden),
+    )
 
     fun selectUiStyle(uiStyle: AppearanceUiStyle) {
         coroutineScope.launch {
@@ -147,6 +162,37 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                CouiPreferenceGroup(title = stringResource(R.string.appearance_group_empty_state)) {
+                    item {
+                        CouiDropdownPreference(
+                            title = stringResource(R.string.appearance_suggestion_mode),
+                            items = suggestionModeLabels,
+                            selectedIndex = suggestionModes.indexOf(appearance.emptyStateSuggestionMode),
+                            onSelectedIndexChange = { index ->
+                                suggestionModes.getOrNull(index)?.let { mode ->
+                                    update { current -> current.copy(emptyStateSuggestionMode = mode) }
+                                }
+                            },
+                        )
+                    }
+                    if (appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.CUSTOM) {
+                        item {
+                            CouiPreference(
+                                title = stringResource(R.string.appearance_quick_prompts),
+                                summary = if (appearance.customQuickPrompts.isEmpty()) {
+                                    stringResource(R.string.appearance_quick_prompts_empty)
+                                } else {
+                                    stringResource(
+                                        R.string.appearance_quick_prompts_summary,
+                                        appearance.customQuickPrompts.size,
+                                    )
+                                },
+                                onClick = { showPromptEditor = true },
+                            )
+                        }
+                    }
+                }
+
                 CouiPageBottomSpacer()
             }
         }
@@ -233,6 +279,42 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                item(key = "appearance_empty_state") {
+                    val backdrop = currentGlassOverlayBackdrop()
+                    SmallTitle(text = stringResource(R.string.appearance_group_empty_state))
+                    Card(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        GlassDropdownPreference(
+                            title = stringResource(R.string.appearance_suggestion_mode),
+                            items = suggestionModeLabels,
+                            selectedIndex = suggestionModes.indexOf(appearance.emptyStateSuggestionMode),
+                            backdrop = backdrop,
+                            onSelectedIndexChange = { index ->
+                                suggestionModes.getOrNull(index)?.let { mode ->
+                                    update { current -> current.copy(emptyStateSuggestionMode = mode) }
+                                }
+                            },
+                        )
+                        if (appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.CUSTOM) {
+                            ArrowPreference(
+                                title = stringResource(R.string.appearance_quick_prompts),
+                                summary = if (appearance.customQuickPrompts.isEmpty()) {
+                                    stringResource(R.string.appearance_quick_prompts_empty)
+                                } else {
+                                    stringResource(
+                                        R.string.appearance_quick_prompts_summary,
+                                        appearance.customQuickPrompts.size,
+                                    )
+                                },
+                                onClick = { showPromptEditor = true },
+                            )
+                        }
+                    }
+                }
+
                 item(key = "appearance_interface") {
                     SmallTitle(text = stringResource(R.string.appearance_group_interface))
                     Card(
@@ -279,4 +361,14 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             }
         }
     }
+
+    QuickPromptsEditorDialog(
+        show = showPromptEditor,
+        prompts = appearance.customQuickPrompts,
+        onDismiss = { showPromptEditor = false },
+        onSave = { list ->
+            update { current -> current.copy(customQuickPrompts = list) }
+            showPromptEditor = false
+        },
+    )
 }

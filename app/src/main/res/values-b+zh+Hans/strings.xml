@@ -2052,4 +2052,12 @@
   <string name="rich_video_retry">重试</string>
   <string name="rich_video_load_failed">暂无法直接播放该视频</string>
   <string name="rich_video_web_only_hint">网页视频 · 点击在外部打开</string>
+  <string name="appearance_group_empty_state">空状态建议</string>
+  <string name="appearance_suggestion_mode">建议来源</string>
+  <string name="appearance_suggestion_smart">智能推荐</string>
+  <string name="appearance_suggestion_custom">自定义快捷词</string>
+  <string name="appearance_suggestion_hidden">不显示</string>
+  <string name="appearance_quick_prompts">自定义快捷词</string>
+  <string name="appearance_quick_prompts_summary">%1$d 条 · 点击编辑</string>
+  <string name="appearance_quick_prompts_empty">还没添加 · 点击编辑</string>
 </resources>

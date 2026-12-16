@@ -1539,4 +1539,12 @@
   <string name="rich_video_retry">重試</string>
   <string name="rich_video_load_failed">暫無法直接播放此影片</string>
   <string name="rich_video_web_only_hint">網頁影片 · 點擊在外部開啟</string>
+  <string name="appearance_group_empty_state">空狀態建議</string>
+  <string name="appearance_suggestion_mode">建議來源</string>
+  <string name="appearance_suggestion_smart">智慧推薦</string>
+  <string name="appearance_suggestion_custom">自訂快捷詞</string>
+  <string name="appearance_suggestion_hidden">不顯示</string>
+  <string name="appearance_quick_prompts">自訂快捷詞</string>
+  <string name="appearance_quick_prompts_summary">%1$d 條 · 點擊編輯</string>
+  <string name="appearance_quick_prompts_empty">還沒新增 · 點擊編輯</string>
 </resources>
