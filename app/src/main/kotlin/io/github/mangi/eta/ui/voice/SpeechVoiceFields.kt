@@ -27,6 +27,7 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
         TtsProvider.MINIMAX -> settings.minimaxTts.voice
         TtsProvider.MIMO -> settings.mimoTts.voice
         TtsProvider.DEEPSEEK -> settings.deepseekTts.voice
+        TtsProvider.FISH -> settings.fishTts.voice
     }
     val presets = SpeechVoicePresets.forProvider(settings.tts)
     val presetIndex = presets.indexOfFirst { it.id == voice }
@@ -42,6 +43,7 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
                 TtsProvider.MINIMAX -> settings.copy(minimaxTts = settings.minimaxTts.copy(voice = it))
                 TtsProvider.MIMO -> settings.copy(mimoTts = settings.mimoTts.copy(voice = it))
                 TtsProvider.DEEPSEEK -> settings.copy(deepseekTts = settings.deepseekTts.copy(voice = it))
+                TtsProvider.FISH -> settings.copy(fishTts = settings.fishTts.copy(voice = it))
             },
         )
     }
@@ -106,6 +108,7 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
                     TtsProvider.MINIMAX -> R.string.speech_minimax_voice_note
                     TtsProvider.MIMO -> R.string.speech_mimo_voice_note
                     TtsProvider.DEEPSEEK -> R.string.speech_deepseek_voice_note
+                    TtsProvider.FISH -> "填入 Fish Audio 控制台 Voices 页面的音色 reference_id（模型 UUID），留空将无法播报。"
                     TtsProvider.NONE -> error("No synthesis provider")
                 },
             ),

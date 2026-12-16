@@ -76,6 +76,7 @@ internal fun TtsProvider.label(): String = stringResource(
         TtsProvider.MINIMAX -> R.string.speech_tts_minimax
         TtsProvider.MIMO -> R.string.speech_tts_mimo
         TtsProvider.DEEPSEEK -> R.string.speech_tts_deepseek
+        TtsProvider.FISH -> "Fish Audio"
         TtsProvider.SYSTEM -> R.string.speech_tts_system
     },
 )

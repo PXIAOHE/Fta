@@ -78,6 +78,11 @@ internal fun validateSpeechSettings(
                 required(settings.deepseekTts.voice, "音色")
                 speechBaseUrl(settings.deepseekTts.baseUrl)
             }
+            TtsProvider.FISH -> {
+                required(secrets.fishTts, "Fish Audio 播报 API Key")
+                required(settings.fishTts.voice, "音色")
+                speechBaseUrl(settings.fishTts.baseUrl)
+            }
         }
     } else when (settings.asr) {
         AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> Unit // 本地引擎无凭据/URL/云端校验
