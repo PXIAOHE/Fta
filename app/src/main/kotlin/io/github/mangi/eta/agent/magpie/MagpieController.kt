@@ -55,6 +55,8 @@ internal object MagpieController {
         val version: String = "",
         val pid: String = "",
         val uptime: String = "",
+        /** 网关进程启动时刻（epoch 秒，来自 status.json 的 startedAt）；0 表示未知。 */
+        val startedAtEpochSec: Long = 0L,
         val mem: String = "",
         val apiPort: Int = 0,
         val webPort: Int = 0,
@@ -140,6 +142,7 @@ internal object MagpieController {
             version = statusJson.optString("version", ""),
             pid = statusJson.optString("pid", ""),
             uptime = statusJson.optString("uptime", ""),
+            startedAtEpochSec = statusJson.optLong("startedAt", 0L),
             mem = statusJson.optString("mem", ""),
             apiPort = statusJson.optInt("apiPort", 0),
             webPort = statusJson.optInt("webPort", 0),

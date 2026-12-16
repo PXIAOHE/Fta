@@ -340,6 +340,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         // ── 状态卡（常驻）
         item(key = "status-card") {
             val current = status
+            val uptimeLabel = rememberLiveUptime(current?.startedAtEpochSec ?: 0L, current?.uptime.orEmpty())
             EtaPreferenceGroup {
                 EtaArrowPreference(
                     endActions = { StatusDot(statusDotColor(current, busy), Modifier.padding(start = 8.dp)) },
@@ -347,7 +348,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current == null -> "正在读取…"
                         !current.installed -> "未安装"
                         current.error != null -> "状态读取异常"
-                        current.running -> "运行中 · 已运行 ${current.uptime}"
+                        current.running -> "运行中 · 已运行 $uptimeLabel"
                         current.userStopped -> "已手动停止"
                         else -> "未运行"
                     },
@@ -1054,6 +1055,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     }
 
     val current = status
+    val uptimeLabel = rememberLiveUptime(current?.startedAtEpochSec ?: 0L, current?.uptime.orEmpty())
     CouiScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         CouiPreferenceGroup {
             item {
@@ -1062,7 +1064,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current == null -> "正在读取…"
                         !current.installed -> "未安装"
                         current.error != null -> "状态读取异常"
-                        current.running -> "运行中 · 已运行 ${current.uptime}"
+                        current.running -> "运行中 · 已运行 $uptimeLabel"
                         current.userStopped -> "已手动停止"
                         else -> "未运行"
                     },
@@ -1379,4 +1381,30 @@ private fun Context.findActivity(): Activity? {
         ctx = ctx.baseContext
     }
     return null
+}
+
+/**
+ * 网关运行时长：status.json 的 uptime 只是启动时写死的快照，这里用 startedAt 每秒本地推算，
+ * 面板不用轮询也能持续走秒。startedAt 缺失时退回服务端原文。
+ */
+@Composable
+private fun rememberLiveUptime(startedAtEpochSec: Long, fallback: String): String {
+    if (startedAtEpochSec <= 0L) return fallback
+    var label by remember(startedAtEpochSec) { mutableStateOf(formatUptime(startedAtEpochSec)) }
+    LaunchedEffect(startedAtEpochSec) {
+        while (true) {
+            label = formatUptime(startedAtEpochSec)
+            delay(1_000L)
+        }
+    }
+    return label
+}
+
+private fun formatUptime(startedAtEpochSec: Long): String {
+    val total = ((System.currentTimeMillis() / 1_000L) - startedAtEpochSec).coerceAtLeast(0L)
+    return when {
+        total < 60L -> "$total 秒"
+        total < 3_600L -> "${total / 60L} 分 ${total % 60L} 秒"
+        else -> "${total / 3_600L} 小时 ${(total % 3_600L) / 60L} 分"
+    }
 }

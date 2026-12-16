@@ -253,6 +253,7 @@ internal fun MarkdownBlock.isStructuredContainer(): Boolean = when (this) {
     is MarkdownMermaid,
     is MarkdownChart,
     is MarkdownImageGrid,
+    is MarkdownVideo,
     is MarkdownTaskCard,
     is MarkdownRichPlaceholder,
     is MarkdownInteractiveUi,
