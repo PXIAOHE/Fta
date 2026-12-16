@@ -1998,7 +1998,7 @@ internal class AgentLocalTools(
             .toString()
     }
 
-    private val LEADING_OPTION_PREFIX = Regex("^[A-Za-z][.、:：)\\]\\s*")
+    private val LEADING_OPTION_PREFIX = Regex("^[A-Za-z][.、:：)]\\s*")
 
     private fun textResult(content: String): AgentModelClient.ToolResult =
         AgentModelClient.ToolResult(content)
