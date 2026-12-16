@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.agent.tool.requiredText
 import java.io.File
@@ -574,10 +575,7 @@ internal class RootShellTerminalController(
 
     fun fileTool(name: String, args: JSONObject): String = fileToolResult(name, args).content
 
-    /**
-     * 文件工具带结构化摘要的版本：把 [io.github.mangi.eta.agent.terminal.files.FileActivityPayload]
-     * 编码进 `ToolResult.command`，聊天时间线据此渲染「读了哪个文件、改了几行、diff 长什么样」。
-     */
+    /** 文件工具带结构化摘要的版本：摘要编码进 `ToolResult.command`，供时间线渲染 diff。 */
     fun fileToolResult(name: String, args: JSONObject): AgentModelClient.ToolResult {
         var payloadCommand: String? = null
         val content = try {
@@ -586,9 +584,7 @@ internal class RootShellTerminalController(
             val identity = args.optString("identity").ifBlank {
                 defaultIdentity(environment)
             }.let(::normalizeIdentity)
-            environmentPreflight(identity, environment, rootfsPath)?.let {
-                return AgentModelClient.ToolResult(it)
-            }
+            environmentPreflight(identity, environment, rootfsPath)?.let { return it }
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
             fun checkActive() {
                 if (processSupervisor.isClosing) throw FileToolException("CANCELLED", "文件操作已取消")

@@ -181,8 +181,12 @@ internal class AgentFileOperations(
         val result = backend.write(stat.path, replacement, append = false, expectedRevision = stat.revision, expectedSha256 = sha256)
         val json = base("edit_file").put("path", result.stat.path).put("revision", result.stat.revision)
             .put("replacements", count).put("bytes_written", replacement.size).put("atomic", result.atomic)
-        val diff = FileActivityDiff.computeEditDiff(original, oldText, newText, replaceAll)
-        activityPayload = FileActivityPayload.fromEditResult(json, diff)
+        activityPayload = runCatching {
+            FileActivityPayload.fromEditResult(
+                json,
+                FileActivityDiff.computeEditDiff(original, oldText, newText, replaceAll),
+            )
+        }.getOrNull()
         json
         }
         return FileToolExecutionResult(content = content, activityPayload = activityPayload)

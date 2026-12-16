@@ -29,9 +29,6 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.model.AgentModelClient
-import io.github.mangi.eta.agent.model.AgentPersonalDomainToolCatalog
-import io.github.mangi.eta.agent.model.AgentPersonalSearchConsolidatedCatalog
-import io.github.mangi.eta.agent.model.AgentActivityCredentialCatalog
 import io.github.mangi.eta.agent.model.AgentAskToolCatalog
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
@@ -448,85 +445,6 @@ internal class AgentLocalTools(
                     publishedObservation.set(PublishedObservation())
                     activeDisplayId = Display.DEFAULT_DISPLAY
                     textResult(deviceController.openSystemPanel(args.optString("panel")))
-                }
-                // 减工具第七批：personal_activity / read_credentials 按 action 还原成旧工具名后执行
-                in CONSOLIDATED_ACTIVITY_CREDENTIAL -> {
-                    val spec = AgentActivityCredentialCatalog.specOf(toolCall.name)
-                    val selector = args.optString("action").ifBlank { spec?.defaultSelector.orEmpty() }
-                    val legacy = spec?.members?.get(selector)
-                    if (legacy == null) {
-                        textResult(
-                            errorResult(
-                                "INVALID_ARGUMENT",
-                                "不支持的 action=\"$selector\"，可选值：" +
-                                    spec?.members?.keys?.joinToString(", ").orEmpty(),
-                            )
-                        )
-                    } else {
-                        val allowed = AgentActivityCredentialCatalog.allowedArgs(toolCall.name, selector)
-                        val legacyArgs = JSONObject(args.toString()).apply {
-                            remove("action")
-                            keys().asSequence().toList().forEach { k -> if (k !in allowed) remove(k) }
-                        }
-                        structuredDeviceTools.execute(legacy, legacyArgs)
-                            ?: textResult(errorResult("UNKNOWN_TOOL", "未知个人活动/凭据工具 $legacy"))
-                    }
-                }
-                // 减工具第六批：personal_search 按 source 还原成旧工具名后执行
-                "personal_search" -> {
-                    val source = args.optString("source", AgentPersonalSearchConsolidatedCatalog.spec.defaultSource)
-                    val legacy = AgentPersonalSearchConsolidatedCatalog.resolveLegacyName("personal_search", source)
-                    if (legacy == null) {
-                        textResult(
-                            errorResult(
-                                "INVALID_ARGUMENT",
-                                "不支持的 source=\"$source\"，可选值：" +
-                                    AgentPersonalSearchConsolidatedCatalog.spec.members.keys.joinToString(", "),
-                            )
-                        )
-                    } else {
-                        // 只保留该来源认的参数：简单型工具收到 start_time 会被忽略，但清掉更干净
-                        val allowed = AgentPersonalSearchConsolidatedCatalog.allowedArgs(source)
-                        val legacyArgs = JSONObject(args.toString()).apply {
-                            remove("source")
-                            keys().asSequence().toList().forEach { k -> if (k !in allowed) remove(k) }
-                        }
-                        structuredDeviceTools.execute(legacy, legacyArgs)
-                            ?: textResult(errorResult("UNKNOWN_TOOL", "未知个人检索来源 $legacy"))
-                    }
-                }
-                // 减工具第五批：calendar / alarm / note 按 selector 还原成旧工具名后执行
-                in CONSOLIDATED_PERSONAL_TOOLS -> {
-                    val selector = args.optString("action")
-                        .ifBlank { AgentPersonalDomainToolCatalog.specOf(toolCall.name)?.defaultSelector.orEmpty() }
-                    val legacy = AgentPersonalDomainToolCatalog.resolveLegacyName(toolCall.name, selector)
-                    if (legacy == null) {
-                        textResult(
-                            errorResult(
-                                "INVALID_ARGUMENT",
-                                "不支持的 action=\"$selector\"，可选值：" +
-                                    AgentPersonalDomainToolCatalog.specOf(toolCall.name)
-                                        ?.members?.keys?.joinToString(", ").orEmpty(),
-                            )
-                        )
-                    } else {
-                        // action 是入口自己的判别器，旧工具不认；参数名其余保持一致
-                        val legacyArgs = JSONObject(args.toString()).apply { remove("action") }
-                        structuredDeviceTools.execute(legacy, legacyArgs)
-                            ?: textResult(errorResult("UNKNOWN_TOOL", "未知个人域工具 $legacy"))
-                    }
-                }
-                // 减工具第四批：device_info / device_control 还原成旧工具名后执行
-                in CONSOLIDATED_DEVICE_TOOLS -> {
-                    val resolved = AgentDeviceToolArgs.resolveToolName(toolCall.name, args)
-                    if (resolved == null) {
-                        textResult(errorResult("UNKNOWN_TOOL", "未知设备动作：${args.optString("action")}"))
-                    } else {
-                        structuredDeviceTools.execute(
-                            resolved,
-                            AgentDeviceToolArgs.restoreArguments(resolved, args),
-                        ) ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具 $resolved"))
-                    }
                 }
                 in DEVICE_TOOL_NAMES ->
                     structuredDeviceTools.execute(toolCall.name, args)
@@ -2160,14 +2078,6 @@ internal class AgentLocalTools(
         val DEVICE_TOOL_NAMES =
             DEVICE_DIRECT_TOOL_NAMES + DEVICE_SENSITIVE_READ_TOOL_NAMES +
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
-        /** 设备聚合入口：执行前需经 AgentDeviceToolArgs 还原成旧工具名。 */
-        val CONSOLIDATED_DEVICE_TOOLS = setOf("device_info", "device_control")
-        /** 活动与凭据聚合入口 */
-        val CONSOLIDATED_ACTIVITY_CREDENTIAL =
-            io.github.mangi.eta.agent.model.AgentActivityCredentialCatalog.specs.mapTo(linkedSetOf()) { it.name }
-        /** 个人域聚合入口：执行前需按 selector 还原成旧工具名。 */
-        val CONSOLIDATED_PERSONAL_TOOLS =
-            io.github.mangi.eta.agent.model.AgentPersonalDomainToolCatalog.specs.mapTo(linkedSetOf()) { it.name }
         val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write")
     }
 }

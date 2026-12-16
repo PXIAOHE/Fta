@@ -10,15 +10,13 @@ internal object FileToolDispatcher {
         executeDetailed(backend, name, args).content
 
     /**
-     * 同 [execute]，另外把可见的结构化摘要（路径、行数、diff）作为 activityPayload 返回，
-     * 由调用方塞进 `ToolResult.command` 供聊天时间线渲染；不进模型上下文、不改表结构。
+     * 同 [execute]，另外把用户可见的结构化摘要（路径 / 行数 / diff）作为 activityPayload 返回，
+     * 由调用方编码进 `ToolResult.command` 供聊天时间线渲染；不进模型上下文、不改表结构。
      */
     fun executeDetailed(backend: FileToolBackend, name: String, args: JSONObject): FileToolExecutionResult {
         val operations = AgentFileOperations(backend)
         val path = if (args.has("path")) args.requiredText("path") else ""
-        if (":\/\/" in path) {
-            throw FileToolException("UNSUPPORTED_FILE_REFERENCE", "请使用已授权的文件系统路径；文档 URI 需先导入，导入路径对应副本")
-        }
+        if ("://" in path) throw FileToolException("UNSUPPORTED_FILE_REFERENCE", "请使用已授权的文件系统路径；文档 URI 需先导入，导入路径对应副本")
         val revision = args.optString("expected_revision").takeIf(String::isNotBlank)
         return when (name) {
             "stat_file" -> wrap(operations.statFile(args.requiredText("path")), name, args)
@@ -35,12 +33,7 @@ internal object FileToolDispatcher {
                 args,
             )
             "write_file" -> wrap(
-                operations.writeFile(
-                    args.requiredText("path"),
-                    args.requiredText("content"),
-                    args.optBoolean("append", false),
-                    revision,
-                ),
+                operations.writeFile(args.requiredText("path"), args.requiredText("content"), args.optBoolean("append", false), revision),
                 name,
                 args,
             )
@@ -57,26 +50,12 @@ internal object FileToolDispatcher {
                 args,
             )
             "glob_files" -> wrap(
-                operations.globFiles(
-                    path,
-                    args.requiredText("pattern"),
-                    args.optInt("limit", 80),
-                    args.optString("cursor").takeIf(String::isNotEmpty),
-                    args.optBoolean("include_hidden", false),
-                ),
+                operations.globFiles(path, args.requiredText("pattern"), args.optInt("limit", 80), args.optString("cursor").takeIf(String::isNotEmpty), args.optBoolean("include_hidden", false)),
                 name,
                 args,
             )
             "grep_files" -> wrap(
-                operations.grepFiles(
-                    path,
-                    args.requiredText("query"),
-                    args.optString("glob", "**\/*"),
-                    args.optInt("limit", 50),
-                    args.optString("cursor").takeIf(String::isNotEmpty),
-                    args.optBoolean("include_hidden", false),
-                    args.optBoolean("case_sensitive", true),
-                ),
+                operations.grepFiles(path, args.requiredText("query"), args.optString("glob", "**/*"), args.optInt("limit", 50), args.optString("cursor").takeIf(String::isNotEmpty), args.optBoolean("include_hidden", false), args.optBoolean("case_sensitive", true)),
                 name,
                 args,
             )
@@ -84,22 +63,18 @@ internal object FileToolDispatcher {
         }
     }
 
-    /** 跑完再从结果 JSON 里解析结构化摘要；解析失败不影响工具本身的结果。 */
+    /** 跑完再从结果 JSON 解析结构化摘要；解析失败不影响工具本身的结果。 */
     private fun wrap(content: String, name: String, args: JSONObject): FileToolExecutionResult {
         val payload = runCatching {
             val json = JSONObject(content)
-            if (!json.optBoolean("ok", false)) return@runCatching null
-            when (name) {
+            if (!json.optBoolean("ok", false)) null
+            else when (name) {
                 "read_file" -> FileActivityPayload.fromReadResult(json)
                 "write_file" -> FileActivityPayload.fromWriteResult(json, args.optString("content"))
                 "list_directory" -> FileActivityPayload.fromListDirectoryResult(json)
                 "stat_file" -> FileActivityPayload.fromStatResult(json)
                 "glob_files" -> FileActivityPayload.fromGlobResult(json, args.optString("pattern"))
-                "grep_files" -> FileActivityPayload.fromGrepResult(
-                    json,
-                    args.optString("query"),
-                    args.optString("glob", "**\/*"),
-                )
+                "grep_files" -> FileActivityPayload.fromGrepResult(json, args.optString("query"), args.optString("glob", "**/*"))
                 else -> null
             }
         }.getOrNull()

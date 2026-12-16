@@ -158,20 +158,21 @@ internal fun ToolActivityRow(
         null
     }
     val failed = message.status == ToolActivityStatusUi.Failed
-    // 文件类工具：命令字段里带结构化摘要（路径 / 行数 / 逐行 diff），优先用它渲染。
+    // 文件类工具：command 里带结构化摘要（路径 / 行数 / 逐行 diff），优先用它渲染。
     val filePayload = remember(message.command) { FileActivityPayload.decode(message.command) }
-    val outcome = remember(message.status, message.resultSummary) { message.outcomeLine() }
+    val outcomePreview = remember(message.status, message.resultSummary) { message.outcomeLine() }
     val filePresentation = filePayload?.let { payload ->
         rememberFileActivityRowPresentation(
             payload = payload,
             argumentsSummary = message.argumentsSummary,
-            outcome = outcome,
+            outcome = outcomePreview,
             running = running,
             failed = failed,
         )
     }
     val title = filePresentation?.title
         ?: message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
+    val outcome = outcomePreview
     val browserLine = browserSnapshot?.let { snapshot ->
         when {
             snapshot.isLoading -> stringResource(R.string.tool_browser_loading, snapshot.progress)
