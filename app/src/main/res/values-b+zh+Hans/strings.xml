@@ -2061,4 +2061,7 @@
   <string name="appearance_quick_prompts_summary">%1$d 条 · 点击编辑</string>
   <string name="appearance_quick_prompts_empty">还没添加 · 点击编辑</string>
   <string name="tool_ask_user">询问用户</string>
+  <string name="browser_tab_new">新建标签页</string>
+  <string name="browser_tab_close">关闭标签页</string>
+  <string name="browser_tab_untitled">新标签页</string>
 </resources>

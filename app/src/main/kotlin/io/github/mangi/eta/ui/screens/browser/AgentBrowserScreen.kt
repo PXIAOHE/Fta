@@ -61,6 +61,7 @@ internal fun AgentBrowserScreen(
     val scope = rememberCoroutineScope()
     val noExternalAppMessage = stringResource(R.string.browser_no_external_app)
     val snapshot by session.snapshots.collectAsState()
+    val tabs by session.tabs.collectAsState()
     val address = remember(session) { TextFieldState() }
     var addressFocused by remember(session) { mutableStateOf(false) }
     var actionPending by remember(session) { mutableStateOf(false) }
@@ -179,6 +180,14 @@ internal fun AgentBrowserScreen(
                 },
                 onClearData = { showClearDataDialog = true },
             )
+            if (tabs.isNotEmpty()) {
+                BrowserTabStrip(
+                    tabs = tabs,
+                    onSelect = { index -> launchBrowserAction { session.switchTabFromUser(index) } },
+                    onClose = { index -> launchBrowserAction { session.closeTabFromUser(index) } },
+                    onNew = { launchBrowserAction { session.newTabFromUser() } },
+                )
+            }
             BrowserWebViewHost(session = session, modifier = Modifier.weight(1f))
         }
     }

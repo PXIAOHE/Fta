@@ -53,6 +53,13 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 
+internal data class BrowserTabInfo(
+    val index: Int,
+    val title: String,
+    val url: String,
+    val current: Boolean,
+)
+
 internal data class BrowserSessionSnapshot(
     val available: Boolean = false,
     val url: String = "",
@@ -110,6 +117,9 @@ internal class AgentBrowserSession(
 
     private val mutableSnapshots = MutableStateFlow(BrowserSessionSnapshot())
     val snapshots: StateFlow<BrowserSessionSnapshot> = mutableSnapshots.asStateFlow()
+
+    private val mutableTabs = MutableStateFlow<List<BrowserTabInfo>>(emptyList())
+    val tabs: StateFlow<List<BrowserTabInfo>> = mutableTabs.asStateFlow()
 
     @Volatile
     private var appContext: Context? = null
@@ -285,6 +295,17 @@ internal class AgentBrowserSession(
         } finally {
             onIdle()
         }
+    }
+
+    /** 用户在浏览器页上点「+」：新建空白标签并切过去。 */
+    fun newTabFromUser(): Int = newTab()
+
+    fun switchTabFromUser(index: Int) {
+        switchTab(index)
+    }
+
+    fun closeTabFromUser(index: Int) {
+        closeTab(index)
     }
 
     fun interruptAgentAction(runId: String? = null) {
@@ -1493,6 +1514,14 @@ internal class AgentBrowserSession(
             lastAgentRunId = lastAgentRunId,
             lastAgentToolCallId = lastAgentToolCallId,
         )
+        mutableTabs.value = tabViews.mapIndexed { index, tab ->
+            BrowserTabInfo(
+                index = index,
+                title = tab.title.orEmpty(),
+                url = tab.url.orEmpty(),
+                current = index == tabIndex,
+            )
+        }
     }
 
     private fun safeTitle(value: String): String =
@@ -1722,7 +1751,12 @@ internal class AgentBrowserSession(
                     if (handled) return
                     handled = true
                     if (!url.isNullOrBlank()) {
-                        runOnMain { runCatching { host.loadUrl(url) } }
+                        runOnMain {
+                            runCatching {
+                                val index = newTab()
+                                tabViews.getOrNull(index)?.loadUrl(url)
+                            }
+                        }
                     }
                     runOnMain { runCatching { probe.destroy() } }
                 }

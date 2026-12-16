@@ -1796,4 +1796,7 @@
   <string name="appearance_quick_prompts_summary">%1$d prompts · tap to edit</string>
   <string name="appearance_quick_prompts_empty">No prompts yet · tap to edit</string>
   <string name="tool_ask_user">Ask user</string>
+  <string name="browser_tab_new">New tab</string>
+  <string name="browser_tab_close">Close tab</string>
+  <string name="browser_tab_untitled">New tab</string>
 </resources>

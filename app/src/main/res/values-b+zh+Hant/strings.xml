@@ -1548,4 +1548,7 @@
   <string name="appearance_quick_prompts_summary">%1$d 條 · 點擊編輯</string>
   <string name="appearance_quick_prompts_empty">還沒新增 · 點擊編輯</string>
   <string name="tool_ask_user">詢問使用者</string>
+  <string name="browser_tab_new">新增分頁</string>
+  <string name="browser_tab_close">關閉分頁</string>
+  <string name="browser_tab_untitled">新分頁</string>
 </resources>
