@@ -7,7 +7,7 @@ private const val DEEPSEEK_SPEECH_BASE_URL = "https://api.deepseek.com"
 private const val FISH_SPEECH_BASE_URL = "https://api.fish.audio"
 
 @Serializable
-enum class AsrProvider { QWEN_REALTIME, QWEN_FLASH, QWEN_FILE, DOUBAO, MIMO, SHERPA_NCNN, QWEN3_LOCAL, LOCAL, DEEPSEEK;
+enum class AsrProvider { QWEN_REALTIME, QWEN_FLASH, QWEN_FILE, DOUBAO, MIMO, SHERPA_NCNN, QWEN3_LOCAL, LOCAL, DEEPSEEK, FISH;
 
     /** Keep legacy enum names/ordinals readable; only LOCAL is offered in new UI. */
     val canonical: AsrProvider get() = when (this) {
@@ -96,6 +96,20 @@ data class DeepSeekAsrConfig(
     val baseUrl: String = DEEPSEEK_SPEECH_BASE_URL,
 )
 
+/** Fish Audio 识别模型走请求头 model；transcribe-1 为旧模型，2026-12-31 停用。 */
+@Serializable
+enum class FishAsrModel(val apiId: String) {
+    TRANSCRIBE_2_PRO("transcribe-2-pro"),
+    TRANSCRIBE_1_PRO("transcribe-1-pro"),
+    TRANSCRIBE_1("transcribe-1"),
+}
+
+@Serializable
+data class FishAsrConfig(
+    val baseUrl: String = FISH_SPEECH_BASE_URL,
+    val model: FishAsrModel = FishAsrModel.TRANSCRIBE_2_PRO,
+)
+
 @Serializable
 data class DeepSeekTtsConfig(
     val baseUrl: String = DEEPSEEK_SPEECH_BASE_URL,
@@ -169,6 +183,7 @@ data class SpeechSettings(
     val mimoAsr: MimoAsrConfig = MimoAsrConfig(),
     val mimoTts: MimoTtsConfig = MimoTtsConfig(),
     val deepseekAsr: DeepSeekAsrConfig = DeepSeekAsrConfig(),
+    val fishAsr: FishAsrConfig = FishAsrConfig(),
     val deepseekTts: DeepSeekTtsConfig = DeepSeekTtsConfig(),
     val fishTts: FishTtsConfig = FishTtsConfig(),
 ) {
@@ -180,7 +195,7 @@ data class SpeechSettings(
 
 internal enum class SpeechCredentialField {
     QWEN_ASR, QWEN_TTS, DOUBAO_ASR, DOUBAO_TTS, GEMINI_TTS, MINIMAX_TTS, OSS_KEY_ID, OSS_KEY_SECRET,
-    MIMO_ASR, MIMO_TTS, DEEPSEEK_ASR, DEEPSEEK_TTS, FISH_TTS,
+    MIMO_ASR, MIMO_TTS, DEEPSEEK_ASR, DEEPSEEK_TTS, FISH_TTS, FISH_ASR,
 }
 
 /** 凭据不属于 Settings，避免被普通配置导出或调试输出带出。 */
@@ -197,6 +212,7 @@ class SpeechCredentials(
     val mimoAsr: String = "",
     val mimoTts: String = "",
     val deepseekAsr: String = "",
+    val fishAsr: String = "",
     val deepseekTts: String = "",
     val fishTts: String = "",
 ) {
@@ -214,6 +230,7 @@ class SpeechCredentials(
         deepseekAsr = if (field == SpeechCredentialField.DEEPSEEK_ASR) value else deepseekAsr,
         deepseekTts = if (field == SpeechCredentialField.DEEPSEEK_TTS) value else deepseekTts,
         fishTts = if (field == SpeechCredentialField.FISH_TTS) value else fishTts,
+        fishAsr = if (field == SpeechCredentialField.FISH_ASR) value else fishAsr,
     )
 
     override fun toString(): String = "SpeechCredentials(redacted)"

@@ -116,6 +116,10 @@ internal fun validateSpeechSettings(
                 ) throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "请检查 OSS Bucket 和目录前缀")
             }
         }
+        AsrProvider.FISH -> {
+            required(secrets.fishAsr, "Fish Audio 识别 API Key")
+            speechBaseUrl(settings.fishAsr.baseUrl)
+        }
     }
 }
 
