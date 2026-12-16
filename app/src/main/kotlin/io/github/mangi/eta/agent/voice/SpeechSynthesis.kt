@@ -20,7 +20,7 @@ internal suspend fun synthesizeSpeech(settings: SpeechSettings, credentials: Spe
         TtsProvider.FISH -> return@withTimeout synthesizeFish(settings.fishTts, credentials.fishTts, text, onAudio)
         TtsProvider.SYSTEM -> throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "系统朗读须通过本地播放控制器调用")
         TtsProvider.NONE -> throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "请先选择语音播报服务")
-        TtsProvider.QWEN, TtsProvider.DOUBAO, TtsProvider.FISH -> Unit
+        TtsProvider.QWEN, TtsProvider.DOUBAO -> Unit
     }
     val qwen = settings.tts == TtsProvider.QWEN
     val request = if (qwen) {
